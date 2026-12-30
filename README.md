@@ -1,10 +1,36 @@
+<p align="center">
+  <a href="https://gpt2claude.com"><img src="docs/img/banner.png" alt="GPT2Claude Migration Kit: export everything from ChatGPT and bring it to Claude" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.0-ffb224?style=flat-square&labelColor=131313" alt="Version 3.0.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffb224?style=flat-square&labelColor=131313" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/Firefox-extension-ffb224?style=flat-square&labelColor=131313" alt="Firefox extension">
+  <img src="https://img.shields.io/badge/Chrome%20%C2%B7%20Edge%20%C2%B7%20Safari-console%20script-ffb224?style=flat-square&labelColor=131313" alt="Console script for Chrome, Edge and Safari">
+  <img src="https://img.shields.io/badge/uploads-none-6fe08a?style=flat-square&labelColor=131313" alt="Nothing is uploaded">
+</p>
+
+<p align="center">
+  <b><a href="https://gpt2claude.com">Get the tool</a></b> ·
+  <a href="https://gpt2claude.com/viewer">Viewer</a> ·
+  <a href="#how-to-run-it">How to run it</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
 # GPT2Claude Migration Kit
 
-Export everything from ChatGPT (conversations, memories, custom instructions, Library files and generated images) and bring it to Claude.
+Export everything from ChatGPT (conversations, memories, custom instructions, Library files and generated images) and bring it to Claude. Free, open source, and it runs in your browser. Nothing is uploaded anywhere.
 
-Free, open source, and it runs in your browser. Nothing is uploaded anywhere.
-
-**Use it: [gpt2claude.com](https://gpt2claude.com)** · current version **3.0.0**
+<table>
+  <tr>
+    <td width="32%" valign="top"><img src="docs/img/panel.png" alt="The export panel on chatgpt.com with tiles for memories, conversations, instructions, Library files and generated images"></td>
+    <td width="68%" valign="top"><img src="docs/img/viewer.png" alt="The conversation viewer showing a chat with reasoning, an attachment, another version of a reply and sources"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Export panel on chatgpt.com</sub></td>
+    <td align="center"><sub>Conversation viewer (sample data)</sub></td>
+  </tr>
+</table>
 
 ## What it exports
 
@@ -70,6 +96,7 @@ The report holds endpoint names, status codes, timings, counts and field names. 
 | `build/build_console.py` | Rebuilds the console script: `python3 build/build_console.py` |
 | `viewer.html` | Conversation viewer, one self-contained file |
 | `index.html` | Landing page of gpt2claude.com |
+| `docs/img/` | Images used in this README |
 
 ## Notes
 
