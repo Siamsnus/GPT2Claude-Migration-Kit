@@ -771,27 +771,35 @@ var G2C = (function() {
     var modelCounts = {};
     log("Scanning conversation list...");
 
-    // Main conversation list
-    while (true) {
+    // Main conversation list. ChatGPT sometimes returns a page with fewer than 100 items in the
+    // middle of the list, so a short page is not the end. Only an empty page is.
+    var seenIds = {}, dupes = 0, shortPages = 0, pages = 0;
+    while (pages < 2000) {
       var resp = await fetch("https://chatgpt.com/backend-api/conversations?offset=" + offset + "&limit=100&order=updated", {
         credentials: "include", headers: headers()
       });
       if (resp.status !== 200) throw new Error("Could not get conversations (HTTP " + resp.status + ")");
       var items = (await resp.json()).items || [];
+      pages++;
       log("Batch: " + items.length + " conversations (offset " + offset + ")");
       if (offset === 0 && items.length > 0) {
         log("API fields: " + Object.keys(items[0]).join(", "));
       }
+      if (items.length === 0) break;
       for (var i = 0; i < items.length; i++) {
+        if (!items[i] || !items[i].id) continue;
+        if (seenIds[items[i].id]) { dupes++; continue; }
+        seenIds[items[i].id] = true;
         conversations.push(items[i]);
         var model = getModel(items[i]);
         modelCounts[model] = (modelCounts[model] || 0) + 1;
       }
       if (onCount) onCount(conversations.length, modelCounts);
+      if (items.length < 100) { shortPages++; log("Short page (" + items.length + " items) at offset " + offset + ", checking for more…"); }
       offset += items.length;
-      if (items.length < 100) break;
       await delay(500);
     }
+    if (dupes > 0) log("Skipped " + dupes + " repeated list entries");
     log("Total conversations: " + conversations.length);
 
     // ── Project Discovery (v2.8: sidebar API first, then scan, DOM only as last resort) ──
@@ -1031,6 +1039,7 @@ var G2C = (function() {
     if (onCount) onCount(conversations.length, modelCounts);
     try {
       var ds = diag.scan || (diag.scan = { main_list: conversations.length, discovery: null, projects: [] });
+      ds.short_pages = shortPages; ds.repeated_entries = dupes;
       ds.total = conversations.length; ds.by_origin = {}; ds.in_projects = 0; ds.archived = 0; ds.shared_only = 0; ds.also_shared = 0; ds.models = modelCounts;
       for (var di = 0; di < conversations.length; di++) {
         var dcv = conversations[di];
@@ -1951,8 +1960,26 @@ var G2C = (function() {
       api_check: diag.api_check ? { checks: diag.api_check.checks, changed: diag.api_check.changed } : null };
   }
 
+  // Debug: save one conversation exactly as ChatGPT returns it, for working out new fields.
+  function openConversationId() {
+    var m = String(location.pathname || location.href || "").match(/\/c\/([0-9a-f]{8}-[0-9a-f-]{27})/i);
+    return m ? m[1] : null;
+  }
+  async function downloadRawConversation(id) {
+    id = id || openConversationId();
+    if (!id) throw new Error("Open the chat you want first (its address contains /c/…)");
+    await authenticate();
+    var r = await fetchOne(id);
+    if (r.status !== 200) throw new Error("Could not fetch the chat (HTTP " + r.status + ")");
+    var text = JSON.stringify(await r.json(), null, 1);
+    downloadFile(text, "chatgpt_raw_conversation.json", "application/json");
+    log("Saved the open chat as ChatGPT stores it (" + fmtBytes(text.length) + ")");
+    return { bytes: text.length };
+  }
+
   // ── Public API ──
   return {
+    downloadRawConversation: downloadRawConversation,
     VERSION: VERSION,
     BUILD: BUILD,
     setCallbacks: setCallbacks,

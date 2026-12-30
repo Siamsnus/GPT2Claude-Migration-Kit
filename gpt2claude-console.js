@@ -823,27 +823,35 @@ var G2C = (function() {
     var modelCounts = {};
     log("Scanning conversation list...");
 
-    // Main conversation list
-    while (true) {
+    // Main conversation list. ChatGPT sometimes returns a page with fewer than 100 items in the
+    // middle of the list, so a short page is not the end. Only an empty page is.
+    var seenIds = {}, dupes = 0, shortPages = 0, pages = 0;
+    while (pages < 2000) {
       var resp = await fetch("https://chatgpt.com/backend-api/conversations?offset=" + offset + "&limit=100&order=updated", {
         credentials: "include", headers: headers()
       });
       if (resp.status !== 200) throw new Error("Could not get conversations (HTTP " + resp.status + ")");
       var items = (await resp.json()).items || [];
+      pages++;
       log("Batch: " + items.length + " conversations (offset " + offset + ")");
       if (offset === 0 && items.length > 0) {
         log("API fields: " + Object.keys(items[0]).join(", "));
       }
+      if (items.length === 0) break;
       for (var i = 0; i < items.length; i++) {
+        if (!items[i] || !items[i].id) continue;
+        if (seenIds[items[i].id]) { dupes++; continue; }
+        seenIds[items[i].id] = true;
         conversations.push(items[i]);
         var model = getModel(items[i]);
         modelCounts[model] = (modelCounts[model] || 0) + 1;
       }
       if (onCount) onCount(conversations.length, modelCounts);
+      if (items.length < 100) { shortPages++; log("Short page (" + items.length + " items) at offset " + offset + ", checking for more…"); }
       offset += items.length;
-      if (items.length < 100) break;
       await delay(500);
     }
+    if (dupes > 0) log("Skipped " + dupes + " repeated list entries");
     log("Total conversations: " + conversations.length);
 
     // ── Project Discovery (v2.8: sidebar API first, then scan, DOM only as last resort) ──
@@ -1083,6 +1091,7 @@ var G2C = (function() {
     if (onCount) onCount(conversations.length, modelCounts);
     try {
       var ds = diag.scan || (diag.scan = { main_list: conversations.length, discovery: null, projects: [] });
+      ds.short_pages = shortPages; ds.repeated_entries = dupes;
       ds.total = conversations.length; ds.by_origin = {}; ds.in_projects = 0; ds.archived = 0; ds.shared_only = 0; ds.also_shared = 0; ds.models = modelCounts;
       for (var di = 0; di < conversations.length; di++) {
         var dcv = conversations[di];
@@ -2003,8 +2012,26 @@ var G2C = (function() {
       api_check: diag.api_check ? { checks: diag.api_check.checks, changed: diag.api_check.changed } : null };
   }
 
+  // Debug: save one conversation exactly as ChatGPT returns it, for working out new fields.
+  function openConversationId() {
+    var m = String(location.pathname || location.href || "").match(/\/c\/([0-9a-f]{8}-[0-9a-f-]{27})/i);
+    return m ? m[1] : null;
+  }
+  async function downloadRawConversation(id) {
+    id = id || openConversationId();
+    if (!id) throw new Error("Open the chat you want first (its address contains /c/…)");
+    await authenticate();
+    var r = await fetchOne(id);
+    if (r.status !== 200) throw new Error("Could not fetch the chat (HTTP " + r.status + ")");
+    var text = JSON.stringify(await r.json(), null, 1);
+    downloadFile(text, "chatgpt_raw_conversation.json", "application/json");
+    log("Saved the open chat as ChatGPT stores it (" + fmtBytes(text.length) + ")");
+    return { bytes: text.length };
+  }
+
   // ── Public API ──
   return {
+    downloadRawConversation: downloadRawConversation,
     VERSION: VERSION,
     BUILD: BUILD,
     setCallbacks: setCallbacks,
@@ -2266,6 +2293,7 @@ var G2C = (function() {
         'API check: <b id="g2c-diag-check">' + esc(check) + '</b>' +
       '</div>' +
       '<button class="g2c-export-btn" id="g2c-btn-apicheck"><div class="g2c-btn-icon">' + ico("pulse") + '</div><div class="g2c-btn-text">Run API check<div class="g2c-btn-sub">Tests every ChatGPT call the tool relies on. Read-only, about 20 seconds</div></div></button>' +
+      '<button class="g2c-export-btn" id="g2c-btn-rawchat"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Save the open chat, raw</span><div class="g2c-btn-sub">One chat exactly as ChatGPT stores it. For reporting a chat that exports wrongly</div></div></button>' +
       '<button class="g2c-export-btn accent" id="g2c-btn-diagreport"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Download diagnostic report</span><div class="g2c-btn-sub">Everything recorded so far, as one JSON file</div></div></button>' +
       '<div style="font-size:11px;color:#a39f94;line-height:1.6;margin-top:10px">' +
         '<b style="color:#d8d4c8">In the report:</b> endpoint names, status codes, timings, counts, field names, page structure.<br>' +
@@ -2273,6 +2301,13 @@ var G2C = (function() {
         'Nothing is sent anywhere. The file is saved to your computer and you choose whether to share it.' +
       '</div>');
     container.querySelector("#g2c-btn-apicheck").addEventListener("click", doApiCheck);
+    container.querySelector("#g2c-btn-rawchat").addEventListener("click", async function() {
+      setButtonState("g2c-btn-rawchat", "running", "Fetching…");
+      try {
+        var raw = await G2C.downloadRawConversation();
+        setButtonState("g2c-btn-rawchat", "done", "Saved as chatgpt_raw_conversation.json (" + G2C.fmtBytes(raw.bytes) + ")");
+      } catch (e) { addLog("Raw save failed: " + e.message, "error"); setButtonState("g2c-btn-rawchat", "error", e.message); }
+    });
     container.querySelector("#g2c-btn-diagreport").addEventListener("click", function() {
       try {
         G2C.downloadDiagnosticReport(settings);
@@ -2563,6 +2598,7 @@ var G2C = (function() {
         var pct = Math.round(done / total * 100);
         var el = function(id) { return document.getElementById(id); };
         if (el("g2c-dl-done")) el("g2c-dl-done").textContent = done;
+        if (el("g2c-dl-total")) el("g2c-dl-total").textContent = " / " + total;
         if (el("g2c-dl-title")) el("g2c-dl-title").textContent = title;
         if (el("g2c-dl-fill")) el("g2c-dl-fill").style.width = pct + "%";
         if (el("g2c-dl-pct")) el("g2c-dl-pct").textContent = pct + "%";

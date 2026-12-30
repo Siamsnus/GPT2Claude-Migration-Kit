@@ -232,6 +232,7 @@
         'API check: <b id="g2c-diag-check">' + esc(check) + '</b>' +
       '</div>' +
       '<button class="g2c-export-btn" id="g2c-btn-apicheck"><div class="g2c-btn-icon">' + ico("pulse") + '</div><div class="g2c-btn-text">Run API check<div class="g2c-btn-sub">Tests every ChatGPT call the tool relies on. Read-only, about 20 seconds</div></div></button>' +
+      '<button class="g2c-export-btn" id="g2c-btn-rawchat"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Save the open chat, raw</span><div class="g2c-btn-sub">One chat exactly as ChatGPT stores it. For reporting a chat that exports wrongly</div></div></button>' +
       '<button class="g2c-export-btn accent" id="g2c-btn-diagreport"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Download diagnostic report</span><div class="g2c-btn-sub">Everything recorded so far, as one JSON file</div></div></button>' +
       '<div style="font-size:11px;color:#a39f94;line-height:1.6;margin-top:10px">' +
         '<b style="color:#d8d4c8">In the report:</b> endpoint names, status codes, timings, counts, field names, page structure.<br>' +
@@ -239,6 +240,13 @@
         'Nothing is sent anywhere. The file is saved to your computer and you choose whether to share it.' +
       '</div>');
     container.querySelector("#g2c-btn-apicheck").addEventListener("click", doApiCheck);
+    container.querySelector("#g2c-btn-rawchat").addEventListener("click", async function() {
+      setButtonState("g2c-btn-rawchat", "running", "Fetching…");
+      try {
+        var raw = await G2C.downloadRawConversation();
+        setButtonState("g2c-btn-rawchat", "done", "Saved as chatgpt_raw_conversation.json (" + G2C.fmtBytes(raw.bytes) + ")");
+      } catch (e) { addLog("Raw save failed: " + e.message, "error"); setButtonState("g2c-btn-rawchat", "error", e.message); }
+    });
     container.querySelector("#g2c-btn-diagreport").addEventListener("click", function() {
       try {
         G2C.downloadDiagnosticReport(settings);
@@ -529,6 +537,7 @@
         var pct = Math.round(done / total * 100);
         var el = function(id) { return document.getElementById(id); };
         if (el("g2c-dl-done")) el("g2c-dl-done").textContent = done;
+        if (el("g2c-dl-total")) el("g2c-dl-total").textContent = " / " + total;
         if (el("g2c-dl-title")) el("g2c-dl-title").textContent = title;
         if (el("g2c-dl-fill")) el("g2c-dl-fill").style.width = pct + "%";
         if (el("g2c-dl-pct")) el("g2c-dl-pct").textContent = pct + "%";

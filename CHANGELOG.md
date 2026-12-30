@@ -9,6 +9,11 @@ Memory dates. Some ChatGPT memories are years old; the export now says how old e
 - The tags for older and project memories moved into the same bracket as the dates
 - Later lines of a multi-line memory are indented, so a numbered list inside a memory can no longer be read as the next memory (`# Format: 2` in the header)
 
+## Conversations
+- Fixed: the scan stopped at the first page with fewer than 100 chats, even in the middle of the list, so an export could silently miss every older chat. The scan now continues until ChatGPT returns an empty page, and repeated list entries are dropped
+- The progress counter shows the number being downloaded, not the number scanned, when Auto-increment skips chats
+- Debug tab: "Save the open chat, raw" saves one chat exactly as ChatGPT stores it
+
 ## Viewer
 - Shows the saved and updated dates on each memory
 - Sort memories by file order, newest or oldest, and filter by age (last 12 months, older than 1, 2 or 3 years)
