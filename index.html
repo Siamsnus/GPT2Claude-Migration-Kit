@@ -30,7 +30,7 @@
       "name": "GPT2Claude Migration Kit",
       "url": "https://gpt2claude.com/",
       "applicationCategory": "BrowserApplication",
-      "operatingSystem": "Firefox 140+ on desktop, browser console for advanced users",
+      "operatingSystem": "Desktop Firefox 140+, Chrome, Edge and Brave. Safari on macOS is untested.",
       "softwareVersion": "3.0.2",
       "downloadUrl": "https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi",
       "description": "Save ChatGPT conversations and memories locally. Review files offline and choose what to share with Claude.",
@@ -142,12 +142,33 @@
   .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
   .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:24px}
-  .card.pick{border-top:3px solid var(--amber)}
   .tag{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);padding:1px 8px;margin-bottom:14px}
-  .tag.rec{color:var(--ok);border-color:var(--ok)}
-  ol.steps{list-style:none;counter-reset:s;margin:16px 0 20px}
-  ol.steps li{counter-increment:s;position:relative;padding:6px 0 6px 40px;color:var(--dim);font-size:15px}
-  ol.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:26px;height:26px;line-height:26px;text-align:center;background:var(--raised);border:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--amber)}
+  #install .h2sub{max-width:none}
+  .browser-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  .browser-list a{display:flex;align-items:center;justify-content:center;gap:12px;padding:18px 6px;font-weight:600;color:var(--dim);text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:3px;scroll-margin-top:9rem}
+  .browser-list a:hover{background:var(--raised);color:var(--ink)}
+  .browser-list a[aria-selected=true]{background:#241e12;border-color:var(--amber);box-shadow:inset 0 -3px var(--amber);color:var(--amber)}
+  .setup{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);border:1px solid var(--line);margin-top:12px;background:var(--panel);border-radius:3px}
+  .setup-tools,.guides{padding:clamp(20px,3vw,36px)}
+  .setup-tools{background:var(--well);border-right:1px solid var(--line)}
+  .setup-tools h3{font-size:24px;letter-spacing:-.02em;line-height:1.25;margin-bottom:12px}
+  .setup-tools .eyebrow{margin-bottom:14px;color:var(--amber)}
+  .setup-tools .cta{align-items:center;margin-top:22px;gap:12px 20px}
+  .setup-tools .cta a:not(.btn){font-size:14px;text-underline-offset:4px}
+  .setup-tools p,.guides li{font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+  .setup-tools [hidden],.guides [hidden]{display:none}
+  .browser-list:not([role])+.setup #script-option,.guides article:not([role])+article{margin-top:28px}
+  .guides h3{font-size:19px;margin-bottom:18px}
+  .guides strong{color:var(--ink);font-weight:600}
+  .guides a{text-underline-offset:3px}
+  .guides article{scroll-margin-top:1rem}
+  .guides article:focus-visible{outline:2px solid var(--amber);outline-offset:8px}
+  .guides kbd{display:inline-block;white-space:nowrap;border-radius:3px;color:var(--ink);font-size:12px}
+  ol.steps{list-style:none;counter-reset:s;display:grid;gap:16px}
+  ol.steps li{counter-increment:s;position:relative;padding-left:38px;min-height:24px;color:var(--dim)}
+  ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:24px;height:24px;line-height:24px;text-align:center;background:var(--raised);border:1px solid var(--line);border-radius:50%;font-family:var(--mono);font-size:12px;color:var(--amber)}
+  .browser-note{margin-top:16px;font-size:14px;color:var(--muted)}
+  .guides .untested{font:600 12px var(--mono);color:var(--amber);margin-bottom:14px}
   code,kbd{font-family:var(--mono);font-size:.88em;background:var(--well);border:1px solid var(--line);padding:1px 6px;color:var(--amber)}
   .note{font-size:14px;color:var(--muted);margin-top:14px}
   .tile{background:var(--raised);border:1px solid var(--line);padding:18px;min-height:150px}
@@ -165,7 +186,9 @@
   footer{border-top:1px solid var(--line);padding:32px 0 48px;font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--muted)}
   footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
   footer p{color:var(--muted);max-width:60ch}
-  #copy-status{font-family:var(--mono);font-size:12px;color:var(--ok);margin-left:4px}
+  #copy-status{font:13px/1.5 var(--mono);color:var(--ok)}
+  #copy-status:not(:empty){margin-top:14px}
+  #copy-status[data-error]{color:var(--amber)}
   @media (max-width:820px){.grid2{grid-template-columns:1fr}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}header.hero{padding:48px 0 40px}section{padding:40px 0}}
   @media (max-width:480px){.grid3{grid-template-columns:1fr}.tile{min-height:0}}
   .showcase{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.13fr);gap:40px;align-items:center}
@@ -190,6 +213,21 @@
     .stats{margin-top:28px}.stat b{font-size:16px}.hero .cta{gap:8px}
     .hero .btn{padding:12px 14px;font-size:14px}.card{padding:18px}
     .h2sub{font-size:24px}.navlinks a{padding:10px 0}.hero h1{font-size:clamp(32px,8vw,42px)}
+  }
+  @media (max-width:840px){
+    .setup{grid-template-columns:minmax(0,1fr)}
+    .setup-tools{border-right:0;border-bottom:1px solid var(--line)}
+    .browser-list a{flex-direction:column;font-size:14px;gap:6px;padding:14px 0}
+  }
+  @media (max-width:520px){
+    .browser-list{gap:4px}
+    .browser-list a{font-size:clamp(11px,3.2vw,14px);padding:12px 0}
+    .browser-list img{width:27px;height:27px}
+    .setup-tools,.guides{padding:18px}
+    .setup-tools h3{font-size:21px}
+    .setup-tools .cta{gap:10px 14px;margin-top:16px}
+    .setup-tools .btn{padding:11px 14px}
+    ol.steps li{padding-left:34px}
   }
   @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -243,35 +281,81 @@
 <section id="install">
   <div class="wrap">
     <h2>Install</h2>
-    <p class="h2sub">Choose how to export.</p>
-    <div class="grid2">
-      <div class="card pick">
-        <span class="tag rec">Firefox</span>
-        <h3>Browser extension</h3>
-        <p>Use the toolbar to choose what to save and keep a local record of confirmed downloads.</p>
-        <ol class="steps">
-          <li>Download the signed extension below and approve the Firefox installation prompt.</li>
-          <li>Sign in to <a href="https://chatgpt.com" rel="noopener">ChatGPT</a>.</li>
-          <li>Click the toolbar icon and select “Open export panel”.</li>
-        </ol>
-        <a id="firefox-download" class="btn" href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi">Download for Firefox</a>
-        <p class="note">Signed v3.0.2 · Firefox 140+ on desktop · <a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2" rel="noopener">Release notes and checksums</a></p>
+    <p class="h2sub" id="browser-heading">Choose your desktop browser.</p>
+    <div class="browser-list" aria-labelledby="browser-heading">
+      <a id="install-firefox" href="#steps-firefox"><img src="docs/img/browsers/firefox.png" alt="" width="32" height="32">Firefox</a>
+      <a id="install-chrome" href="#steps-chrome"><img src="docs/img/browsers/chrome.png" alt="" width="32" height="32">Chrome</a>
+      <a id="install-edge" href="#steps-edge"><img src="docs/img/browsers/edge.png" alt="" width="32" height="32">Edge</a>
+      <a id="install-brave" href="#steps-brave"><img src="docs/img/browsers/brave.png" alt="" width="32" height="32">Brave</a>
+      <a id="install-safari" href="#steps-safari"><img src="docs/img/browsers/safari.png" alt="" width="32" height="32">Safari</a>
+    </div>
+    <div class="setup">
+      <div class="setup-tools">
+        <div id="firefox-option">
+          <span class="eyebrow"><span class="led"></span>Signed extension · v3.0.2</span>
+          <h3>Firefox extension</h3>
+          <p>Open the export panel from your toolbar whenever you need it. Requires Firefox 140 or later on desktop.</p>
+          <div class="cta">
+            <a id="firefox-download" class="btn" href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi">Download for Firefox</a>
+            <a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2" target="_blank" rel="noopener noreferrer">Release notes and checksums</a>
+          </div>
+        </div>
+        <div id="script-option">
+          <span class="eyebrow">Console script · v3.0.2</span>
+          <h3>Run in your ChatGPT tab</h3>
+          <p>This script opens the export panel without installing an extension. It can read your chats. Review it before you run it.</p>
+          <div class="cta">
+            <button hidden class="btn" id="copy-script" type="button"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>Copy script</button>
+            <a id="script-source" href="gpt2claude-console.js?v=3.0.2" target="_blank" rel="noopener noreferrer">Read the script</a>
+          </div>
+          <p id="copy-status" role="status" aria-live="polite"></p>
+        </div>
       </div>
-      <div class="card">
-        <span class="tag">Advanced users</span>
-        <h3>Console script</h3>
-        <p>The script runs in a signed-in ChatGPT tab. Only run code you have reviewed and trust. Respect browser security warnings.</p>
-        <ol class="steps">
-          <li>Review the source before using it.</li>
-          <li>Use the script in the developer console on chatgpt.com.</li>
-          <li>Choose an export and verify the downloaded files.</li>
-        </ol>
-        <button class="btn" id="copy-script" type="button">Copy script</button>
-        <a class="btn ghost" href="gpt2claude-console.js?v=3.0.2">Read the script</a>
-        <span id="copy-status" role="status" aria-live="polite"></span>
-        <p class="note">Prefer the built-in option? Request an <a href="https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data">official ChatGPT export</a>.</p>
+      <div class="guides">
+        <article id="steps-firefox">
+          <h3>Set up Firefox</h3>
+          <ol class="steps">
+            <li>Select <strong>Download for Firefox</strong> and follow the installation prompt.</li>
+            <li>If Firefox saves the XPI file, open <strong>Add-ons and themes</strong>. Select the gear icon, then <strong>Install Add-on From File</strong> and choose the XPI.</li>
+            <li>Sign in to <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>. Select GPT2Claude in the Extensions menu and choose <strong>Open export panel</strong>.</li>
+          </ol>
+        </article>
+        <article id="steps-chrome">
+          <h3>Export in Chrome</h3>
+          <ol class="steps">
+            <li>Read and copy the script. Open <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a> in Chrome and sign in.</li>
+            <li>In that tab, open the <strong>Console</strong> with <kbd>Ctrl + Shift + J</kbd> on Windows or Linux, or <kbd>⌘ + Option + J</kbd> on Mac.</li>
+            <li>Paste the reviewed script and press <kbd>Enter</kbd>. In the export panel, choose what to save.</li>
+          </ol>
+        </article>
+        <article id="steps-edge">
+          <h3>Export in Microsoft Edge</h3>
+          <ol class="steps">
+            <li>Read and copy the script. Open <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a> in Edge and sign in.</li>
+            <li>In that tab, press <kbd>Ctrl + Shift + J</kbd> on Windows or Linux, or <kbd>⌘ + Option + J</kbd> on Mac. Look for the <strong>Console</strong> in Edge DevTools.</li>
+            <li>Paste the reviewed script at the console prompt and press <kbd>Enter</kbd>. Choose what to export.</li>
+          </ol>
+        </article>
+        <article id="steps-brave">
+          <h3>Export in Brave</h3>
+          <ol class="steps">
+            <li>Read and copy the script. Open <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a> in Brave and sign in.</li>
+            <li>In that tab, open Developer Tools with <kbd>Ctrl + Shift + J</kbd> on Windows or Linux, or <kbd>⌘ + Option + I</kbd> on Mac. Select <strong>Console</strong>.</li>
+            <li>Paste the reviewed script and press <kbd>Enter</kbd>. Choose what to save in the export panel.</li>
+          </ol>
+        </article>
+        <article id="steps-safari">
+          <h3>Export in Safari on Mac</h3>
+          <p class="untested">Not yet tested in Safari</p>
+          <ol class="steps">
+            <li>In <strong>Safari → Settings → Advanced</strong>, select <strong>Show features for web developers</strong> if the Develop menu is missing.</li>
+            <li>Read and copy the script. Sign in to <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a> in Safari.</li>
+            <li>Press <kbd>⌘ + Option + I</kbd> in that tab to open Web Inspector. Select <strong>Console</strong>, paste the reviewed script and press <kbd>Return</kbd>.</li>
+          </ol>
+        </article>
       </div>
     </div>
+    <p class="browser-note" id="console-safety">If your browser warns about pasting code, stop. You can always <a href="https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data" target="_blank" rel="noopener noreferrer">request an official ChatGPT export</a>.</p>
   </div>
 </section>
 
@@ -396,15 +480,107 @@
 
 <script>
 (function () {
+  var list = document.querySelector(".browser-list");
+  var tabs = Array.from(list.querySelectorAll("a"));
+  var firefox = document.getElementById("firefox-option");
+  var script = document.getElementById("script-option");
+  var safety = document.getElementById("console-safety");
   var btn = document.getElementById("copy-script"), status = document.getElementById("copy-status");
-  if (!btn) return;
-  btn.addEventListener("click", function () {
-    status.textContent = "Loading…";
-    fetch("gpt2claude-console.js?v=3.0.2", { cache: "no-cache" })
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
-      .then(function (t) { return navigator.clipboard.writeText(t).then(function () { return t.length; }); })
-      .then(function (n) { status.textContent = "Copied (" + Math.round(n / 1024) + " KB). Review before running."; })
-      .catch(function () { status.textContent = "Could not copy automatically. Use \"Read the script\", select all, and copy."; });
+
+  // Pick a desktop guide locally. A shared browser link always wins.
+  function preferredTab() {
+    var ua = navigator.userAgent, name = "firefox";
+    if (!/Mobile|Android/.test(ua)) {
+      if (navigator.brave) name = "brave";
+      else if (/Edg\//.test(ua)) name = "edge";
+      else if (/Chrome\//.test(ua)) name = "chrome";
+      else if (/Macintosh/.test(ua) && /Version\/.*Safari\//.test(ua)) name = "safari";
+    }
+    return document.getElementById("install-" + name);
+  }
+  function linkedTab() {
+    return tabs.find(function (tab) { return "#" + tab.id === location.hash; });
+  }
+  function selectTab(selected, updateLink) {
+    tabs.forEach(function (tab) {
+      var active = tab === selected;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+    });
+    var useExtension = selected.id === "install-firefox";
+    firefox.hidden = !useExtension;
+    script.hidden = safety.hidden = useExtension;
+    if (updateLink && location.protocol !== "file:") {
+      history.replaceState(history.state, "", "#" + selected.id);
+    }
+  }
+  list.setAttribute("role", "tablist");
+  tabs.forEach(function (tab, i) {
+    var panel = document.getElementById(tab.hash.slice(1));
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    panel.tabIndex = 0;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", panel.id);
+    tab.href = "#" + tab.id;
+    tab.addEventListener("click", function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      selectTab(tab, true);
+    });
+    tab.addEventListener("keydown", function (e) {
+      var next;
+      switch (e.key) {
+        case "ArrowRight": next = (i + 1) % tabs.length; break;
+        case "ArrowLeft": next = (i + tabs.length - 1) % tabs.length; break;
+        case "Home": next = 0; break;
+        case "End": next = tabs.length - 1; break;
+        case " ": next = i; break;
+        default: return;
+      }
+      e.preventDefault();
+      selectTab(tabs[next], true);
+      tabs[next].focus({preventScroll:true});
+    });
+  });
+  selectTab(linkedTab() || preferredTab(), false);
+  window.addEventListener("hashchange", function () {
+    var linked = linkedTab();
+    if (linked) selectTab(linked, false);
+  });
+
+  async function readScript() {
+    var url = new URL(document.getElementById("script-source").href);
+    var response = await fetch(url, {cache:"no-cache", redirect:"error"});
+    if (!response.ok) throw new Error("Script unavailable");
+    var text = await response.text();
+    var expected = "// GPT2Claude Migration Kit v" + url.searchParams.get("v") + ", console version.";
+    if (!text.startsWith(expected)) throw new Error("Unexpected script version");
+    return text;
+  }
+  btn.hidden = false;
+  btn.addEventListener("click", async function () {
+    btn.disabled = true;
+    status.removeAttribute("data-error");
+    status.textContent = "Copying…";
+    try {
+      var clipboard = navigator.clipboard;
+      if (!clipboard) throw new Error("Clipboard unavailable");
+      // WebKit needs the clipboard write to start during the button click.
+      if (window.ClipboardItem && clipboard.write) {
+        var body = readScript().then(function (text) { return new Blob([text], {type:"text/plain"}); });
+        await clipboard.write([new ClipboardItem({"text/plain":body})]);
+      } else {
+        await clipboard.writeText(await readScript());
+      }
+      status.textContent = "Script copied. Switch to your ChatGPT tab.";
+    } catch (err) {
+      status.setAttribute("data-error", "");
+      status.textContent = "Couldn’t copy. Open “Read the script” to review and copy it manually.";
+    } finally {
+      btn.disabled = false;
+    }
   });
 })();
 </script>

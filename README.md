@@ -6,7 +6,7 @@
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.2-ffb224?style=flat-square&labelColor=131313" alt="Version 3.0.2"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffb224?style=flat-square&labelColor=131313" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/Firefox-extension-ffb224?style=flat-square&labelColor=131313" alt="Firefox extension">
-  <img src="https://img.shields.io/badge/Chrome%20%C2%B7%20Edge%20%C2%B7%20Safari-console%20script-ffb224?style=flat-square&labelColor=131313" alt="Console script for Chrome, Edge and Safari">
+  <img src="https://img.shields.io/badge/Chrome%20%C2%B7%20Edge%20%C2%B7%20Brave-console%20script-ffb224?style=flat-square&labelColor=131313" alt="Console script for Chrome, Edge and Brave">
   <img src="https://img.shields.io/badge/viewer-offline-6fe08a?style=flat-square&labelColor=131313" alt="Offline viewer">
 </p>
 
@@ -58,7 +58,11 @@ For a built-in export, see [OpenAI’s data export instructions](https://help.op
 
 Use desktop Firefox 140 or later. If Firefox saves the XPI, choose **Install Add-on From File** from the gear menu on the Add-ons Manager page and select the downloaded file. Open ChatGPT, sign in, then use the toolbar button and **Open export panel**. Choose what to save and check the downloaded files. The [extension help](extension/help/help.html) covers filters, optional files and settings.
 
-### Console script for advanced users
+### Desktop browser guides
+
+[Firefox](https://gpt2claude.com/#install-firefox) · [Chrome](https://gpt2claude.com/#install-chrome) · [Microsoft Edge](https://gpt2claude.com/#install-edge) · [Brave](https://gpt2claude.com/#install-brave) · [Safari on Mac](https://gpt2claude.com/#install-safari)
+
+Firefox uses a signed extension. Chrome, Edge and Brave passed offline tests with sample data. The Safari instructions are available, but the exporter has not been tested in Safari.
 
 The [console bundle](gpt2claude-console.js) is generated from the extension source. It runs with access to the active ChatGPT tab. Review it first and respect browser security warnings. Use the official export if you are unsure. The old bookmarklet has been retired.
 
@@ -94,8 +98,10 @@ node tests/export.test.cjs
 python build/release.py --check
 ```
 
-See the [release guide](docs/releasing.md) for offline UI tests, screenshots, packaging and verification. The static site uses `index.html`, `viewer.html`, `404.html`, `og-image.png`, the console bundle and the viewer screenshot. The hosted persona editor is managed separately.
+See the [release guide](docs/releasing.md) for offline UI tests, screenshots, packaging and verification. The static site uses `index.html`, `viewer.html`, `404.html`, `og-image.png`, the console bundle, the viewer screenshot and the icons in `docs/img/browsers/`. The hosted persona editor is managed separately.
 
 ## License and credits
 
 [MIT](LICENSE) · Built with Claude by Siamsnus. Memory extraction credit goes to KylieKat17. This independent project is unaffiliated with OpenAI or Anthropic. Review [OpenAI’s terms](https://openai.com/policies/row-terms-of-use/) before using automated export tools.
+
+The 64 px browser icons come from [Browser Logos](https://github.com/alrra/browser-logos/tree/58881b84c4d73adc03c06fa2c275a7abee02d935/src). Logos and trademarks belong to their respective owners.
