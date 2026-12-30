@@ -1,4 +1,4 @@
-# v3.0.2 Changelog (release candidate)
+# v3.0.2 Changelog (30 Dec 2026 UTC)
 
 - Read beyond short list pages, stop repeated pages and warn on mismatched totals. This includes the main, archived and shared lists.
 - Retry missing and unreadable batch entries. Mark records that fail verification as incomplete, retaining any readable messages.
@@ -8,7 +8,7 @@
 - Merge conversation archives in the viewer. Handle unusual identifiers, keyboard selection, malformed JSON and conflicting revisions.
 - Update the documentation, website preview, local test suite and release packaging checks.
 
-The signed Firefox build is pending. The changes below describe development leading up to this candidate.
+The [signed Firefox extension, viewer, console script and checksums](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2) are available together. This release includes the memory date and pagination changes below.
 
 # v3.0.1 Changelog (30 Dec 2026)
 

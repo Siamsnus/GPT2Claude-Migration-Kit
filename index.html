@@ -32,6 +32,7 @@
       "applicationCategory": "BrowserApplication",
       "operatingSystem": "Firefox 140+ on desktop, browser console for advanced users",
       "softwareVersion": "3.0.2",
+      "downloadUrl": "https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi",
       "description": "Save ChatGPT conversations and memories locally. Review files offline and choose what to share with Claude.",
       "offers": {
         "@type": "Offer",
@@ -178,7 +179,6 @@
   .btn{max-width:100%}
   .stat b{font-size:20px}
   .navlinks a:hover,.navlinks a:focus-visible{color:var(--amber)}
-  .pending{font:14px/1.5 var(--mono);color:var(--amber)}
   .card button,.card .btn{margin-top:5px}
   @media (max-width:900px){.showcase{grid-template-columns:1fr;gap:34px}.hero h1{max-width:18ch}.hero .lede{max-width:56ch}.preview{max-width:610px}}
   @media (max-width:680px){
@@ -250,12 +250,12 @@
         <h3>Browser extension</h3>
         <p>Use the toolbar to choose what to save and keep a local record of confirmed downloads.</p>
         <ol class="steps">
-          <li>Install the signed Firefox extension when it is available.</li>
+          <li>Download the signed extension below and approve the Firefox installation prompt.</li>
           <li>Sign in to <a href="https://chatgpt.com" rel="noopener">ChatGPT</a>.</li>
           <li>Click the toolbar icon and select “Open export panel”.</li>
         </ol>
-        <p class="pending" data-xpi-href="https://gpt2claude.com/downloads/gpt2claude-migration-kit-3.0.2.xpi">The signed 3.0.2 build is pending.</p>
-        <p class="note">Firefox 140+ on desktop. Check the <a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases" rel="noopener">release page</a> for availability.</p>
+        <a id="firefox-download" class="btn" href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi" data-mirror="/downloads/gpt2claude-migration-kit-3.0.2.xpi">Download for Firefox</a>
+        <p class="note">Signed v3.0.2 · Firefox 140+ on desktop · <a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2" rel="noopener">Release notes and checksums</a></p>
       </div>
       <div class="card">
         <span class="tag">Advanced users</span>
@@ -396,6 +396,9 @@
 
 <script>
 (function () {
+  // GitHub Pages serves the release asset. The main site also ships an identical local copy.
+  var firefox = document.getElementById("firefox-download");
+  if (location.hostname === "gpt2claude.com") firefox.href = firefox.dataset.mirror;
   var btn = document.getElementById("copy-script"), status = document.getElementById("copy-status");
   if (!btn) return;
   btn.addEventListener("click", function () {

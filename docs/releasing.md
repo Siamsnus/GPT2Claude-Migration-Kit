@@ -41,9 +41,15 @@ After [Mozilla signing](https://extensionworkshop.com/documentation/publish/self
 python build/release.py --check --xpi /path/to/signed.xpi
 ```
 
+After verifying the Firefox installation, pass the SHA-256 of that exact signed XPI to create the public artifacts. The package includes the unmodified XPI at the site’s versioned path. The digest pins the reviewed file and does not independently check Mozilla’s signature.
+
+```sh
+python build/release.py --xpi /path/to/signed.xpi --signed-sha256 VERIFIED_SHA256 --out dist/release
+```
+
 ## Publish in order
 
-1. Check the signed file’s identity, version and update path. Stage the XPI at the versioned path listed in the homepage’s `data-xpi-href`. Verify HTTPS, its hash and the `application/x-xpinstall` response type.
-2. Replace the pending notice with the verified direct download link. Update the release status in the README and changelog. Keep extension files unchanged. Recheck the signed package and rebuild the web files from the final tree.
+1. Check the signed file’s identity, version and update path. Stage the XPI at the versioned path listed in the homepage’s `data-mirror`. Verify HTTPS, its hash and the `application/x-xpinstall` response type.
+2. Check the download button on both hosts. GitHub Pages uses the signed release asset and the main website uses the same file under `/downloads/`. Update the release status in the README and changelog. Keep extension files unchanged. Recheck the signed package and rebuild the web files from the final tree.
 3. Test `/viewer`, the standalone `viewer.html`, `/persona`, console copy, screenshots, the 404 page and mobile navigation. Keep existing icons and the separately hosted persona editor. The new viewer supplies its own metadata and navigation. Remove any duplicate injection for this route only. Preserve a rollback copy of the old site and server configuration.
 4. GitHub Pages publishes the root of `main`. Merge only once both public destinations can serve the same version. Verify the final tree and tag it. Publish the signed XPI, source link, changelog and checksums with the GitHub release. Verify the public links after caches refresh.

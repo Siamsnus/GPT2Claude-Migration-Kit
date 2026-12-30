@@ -27,6 +27,7 @@ async function run(browser){
   const routes=new Map([
     [web+"/",["text/html",read("index.html")]],
     [web+"/build/artwork.html",["text/html",read("build/artwork.html")]],
+    ["https://gpt2claude.com/",["text/html",read("index.html")]],
     [web+"/viewer",["text/html",read("viewer.html")]],
     [web+"/gpt2claude-console.js",["application/javascript",read("gpt2claude-console.js")]],
     ["https://chatgpt.com/",["text/html","<html><body></body></html>"]]
@@ -145,7 +146,14 @@ async function run(browser){
     await page.setViewportSize({width:1200,height:630});
     await page.screenshot({path:path.join(root,"og-image.png")});
   }
+  const version=JSON.parse(read("extension/manifest.json")).version;
+  const xpi="gpt2claude-migration-kit-"+version+".xpi";
+  await page.goto("https://gpt2claude.com/");
+  assert.equal(await page.locator("#firefox-download").getAttribute("href"),"/downloads/"+xpi);
   await page.goto(web+"/");
+  assert.equal(await page.locator("#firefox-download").getAttribute("href"),
+    "https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v"+version+"/"+xpi);
+  assert.equal(await page.locator(".pending").count(),0);
   for(const width of [1366,390,320]){
     await page.setViewportSize({width,height:844});
     if(process.env.PREVIEW_DIR) await page.screenshot({path:path.join(process.env.PREVIEW_DIR,"homepage-"+width+".png")});

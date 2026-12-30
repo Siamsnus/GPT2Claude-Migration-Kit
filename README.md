@@ -21,7 +21,7 @@
 
 Save ChatGPT chats, memories and instructions to your device. Browse them offline, then choose what to share with Claude. You can also export Library files and generated images.
 
-**3.0.2 is a release candidate.** The signed Firefox build is pending. [Releases](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases) will list the signed file and checksums when available. The live website can differ from this branch.
+**[Download Firefox 3.0.2](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi)** · [Release notes and checksums](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2) · [Open the viewer](https://siamsnus.github.io/GPT2Claude-Migration-Kit/viewer)
 
 <table>
   <tr>
@@ -56,7 +56,7 @@ For a built-in export, see [OpenAI’s data export instructions](https://help.op
 
 ### Firefox
 
-Use a signed release on desktop Firefox 140 or later. Open ChatGPT, sign in, then use the toolbar button and **Open export panel**. Choose what to save and check the downloaded files. The [extension help](extension/help/help.html) covers filters, optional files and settings.
+Use desktop Firefox 140 or later. If Firefox saves the XPI, choose **Install Add-on From File** from the gear menu on the Add-ons Manager page and select the downloaded file. Open ChatGPT, sign in, then use the toolbar button and **Open export panel**. Choose what to save and check the downloaded files. The [extension help](extension/help/help.html) covers filters, optional files and settings.
 
 ### Console script for advanced users
 

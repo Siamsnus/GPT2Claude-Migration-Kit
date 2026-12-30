@@ -1,4 +1,4 @@
-"""Check a candidate or assemble deterministic review archives. Never signs or uploads."""
+"""Check source consistency and assemble unsigned candidates or a verified release."""
 import argparse
 import hashlib
 import json
@@ -45,7 +45,10 @@ def check_sources():
     graph = json.loads(page.split('<script type="application/ld+json">')[1].split("</script>")[0])
     require(graph["@graph"][0]["softwareVersion"] == VERSION, "Check structured metadata")
     require("Migration Kit v" + VERSION + " " in page, "Check homepage version")
-    require("/downloads/" + STEM + ".xpi" in page, "Check planned XPI location")
+    require("/downloads/" + STEM + ".xpi" in page, "Check site XPI location")
+    if 'id="firefox-download"' in page:
+        asset = "/releases/download/v" + VERSION + "/" + STEM + ".xpi"
+        require(asset in page and asset in text("README.md"), "Check public Firefox URLs")
     require(page.count("gpt2claude-console.js?v=" + VERSION) == 2, "Check console source and copy URLs")
     require("og-image.png?v=" + VERSION in page and "docs/img/viewer.png?v=" + VERSION in page,
             "Check the image versions")
@@ -89,25 +92,48 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Check without packaging")
     parser.add_argument("--xpi", type=Path, help="Compare an existing package to source")
-    parser.add_argument("--out", type=Path, help="New or empty output directory for review ZIPs")
+    parser.add_argument("--out", type=Path, help="New or empty output directory")
+    parser.add_argument("--signed-sha256", help="Package the exact XPI already verified in Firefox")
     args = parser.parse_args()
     check_sources()
     if args.xpi:
         compare_xpi(args.xpi)
+    if args.signed_sha256:
+        require(args.xpi, "Provide the verified --xpi as well")
+        require(hashlib.sha256(args.xpi.read_bytes()).hexdigest() == args.signed_sha256.lower(),
+                "Signed file digest mismatch")
+        with ZipFile(args.xpi) as z:
+            require({"META-INF/mozilla.rsa", "META-INF/cose.sig"}.issubset(z.namelist()),
+                    "Missing signing metadata")
+        require('id="firefox-download"' in text("index.html"), "Enable the signed download first")
     if args.check or not args.out:
         return
     out = args.out.resolve()
     require(not out.is_relative_to(EXT), "Choose an output folder outside extension/")
     out.mkdir(parents=True, exist_ok=True)
     require(not any(out.iterdir()), "Choose an empty output directory")
-    unsigned = out / (STEM + "-unsigned.zip")
-    site = out / (STEM + "-site-preview.zip")
-    hashes = [archive(unsigned, [(name, EXT / name) for name in PAYLOAD]),
-              archive(site, [("site/" + name, ROOT / name) for name in SITE])]
-    compare_xpi(unsigned)
+    items = [("site/" + name, ROOT / name) for name in SITE]
+    hashes = []
+    if args.signed_sha256:
+        for dest, src in ((STEM + ".xpi", args.xpi), ("gpt2claude-console.js", ROOT / "gpt2claude-console.js"),
+                          ("viewer.html", ROOT / "viewer.html")):
+            data = src.read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            if dest.endswith(".xpi"):
+                require(digest == args.signed_sha256.lower(), "XPI changed during packaging")
+            (out / dest).write_bytes(data)
+            hashes.append(digest + "  " + dest)
+        items.append(("site/downloads/" + STEM + ".xpi", out / (STEM + ".xpi")))
+        site = out / (STEM + "-site.zip")
+    else:
+        unsigned = out / (STEM + "-unsigned.zip")
+        hashes.append(archive(unsigned, [(name, EXT / name) for name in PAYLOAD]))
+        compare_xpi(unsigned)
+        site = out / (STEM + "-site-preview.zip")
+    hashes.append(archive(site, items))
     with ZipFile(site) as z:
-        for name in SITE:
-            require(z.read("site/" + name) == (ROOT / name).read_bytes(), "Site differs: " + name)
+        for name, path in items:
+            require(z.read(name) == path.read_bytes(), "Site differs: " + name)
     (out / "SHA256SUMS.txt").write_bytes(("\n".join(hashes) + "\n").encode("ascii"))
     print("\n".join(hashes))
 
