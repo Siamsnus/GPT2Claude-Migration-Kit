@@ -6,6 +6,7 @@ const assert=require("node:assert/strict");
 const root=path.resolve(__dirname,"..");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const capture=process.argv.includes("--screenshots");
+const guideShots=process.argv.includes("--guide-screenshots");
 const screenshot=name=>path.join(root,"docs/img",name+".png");
 const fixture=(id,title,messages,update_time=1767142800)=>({id,title,update_time,model:"GPT-5",messages:messages.map(([role,content,alternatives])=>({role,content,alternatives}))});
 const data={format_version:8,tool:"GPT2Claude Migration Kit v3.0.2",conversations:[
@@ -22,13 +23,16 @@ const data={format_version:8,tool:"GPT2Claude Migration Kit v3.0.2",conversation
 ]};
 const file=(name,body)=>({name,mimeType:"application/json",buffer:Buffer.from(typeof body==="string"?body:JSON.stringify(body))});
 async function run(browser){
-  const context=await browser.newContext({offline:true,serviceWorkers:"block",acceptDownloads:false,viewport:{width:1120,height:740},timezoneId:"UTC",locale:"en-US"});
+  const context=await browser.newContext({offline:true,serviceWorkers:"block",acceptDownloads:false,viewport:{width:1120,height:740},deviceScaleFactor:guideShots?2:1,timezoneId:"UTC",locale:"en-US"});
   const web="https://review.invalid";
   const routes=new Map([
     [web+"/",["text/html",read("index.html")]],
     [web+"/build/artwork.html",["text/html",read("build/artwork.html")]],
     ["https://gpt2claude.com/",["text/html",read("index.html")]],
     [web+"/viewer",["text/html",read("viewer.html")]],
+    [web+"/popup.html",["text/html",read("extension/popup/popup.html")]],
+    [web+"/popup.css",["text/css",read("extension/popup/popup.css")]],
+    [web+"/popup.js",["application/javascript",read("extension/popup/popup.js")]],
     [web+"/gpt2claude-console.js",["application/javascript",read("gpt2claude-console.js")]],
     ["https://chatgpt.com/",["text/html","<html><body></body></html>"]]
   ]);
@@ -36,7 +40,7 @@ async function run(browser){
     const url=new URL(route.request().url());
     const item=routes.get(url.origin+url.pathname);
     if(item)return route.fulfill({status:200,contentType:item[0]+"; charset=utf-8",body:item[1]});
-    if([web,"https://gpt2claude.com"].includes(url.origin) && /^\/docs\/img\/(panel|viewer|banner|browsers\/(firefox|chrome|edge|brave|safari))\.png$/.test(url.pathname)){
+    if([web,"https://gpt2claude.com"].includes(url.origin) && /^\/docs\/img\/(panel|viewer|banner|browsers\/(firefox|chrome|edge|brave|safari)|start\/(firefox|panel|export|files|review|check))\.png$/.test(url.pathname)){
       return route.fulfill({path:path.join(root,url.pathname),contentType:"image/png"});
     }
     return route.abort();
@@ -44,8 +48,29 @@ async function run(browser){
   const page=await context.newPage();
   page.setDefaultTimeout(5500);
   const errors=[],alerts=[];
+  // Highlight the real controls while capturing, without modifying shipped UI.
+  async function guideShot(name,selector,highlight,height){
+    if(!guideShots)return;
+    const frame=page.locator(selector);
+    await frame.waitFor();
+    const bounds=await frame.boundingBox();
+    const options={path:screenshot("start/"+name),animations:"disabled",
+      style:highlight+"{outline:3px solid #ffb224 !important;outline-offset:3px}"};
+    if(height)await page.screenshot({...options,clip:{...bounds,height}});
+    else await frame.screenshot(options);
+  }
   page.on("pageerror",error=>errors.push(error.message));
   page.on("dialog",async d=>{alerts.push(d.message());await d.dismiss();});
+  if(guideShots){
+    const popup=await context.newPage();
+    await popup.addInitScript(()=>window.browser={
+      tabs:{query:async()=>[{url:"https://chatgpt.com/"}]},runtime:{sendMessage:async()=>null}
+    });
+    await popup.goto(web+"/popup.html");
+    await popup.locator(".connected").waitFor();
+    await popup.locator(".popup").screenshot({path:screenshot("start/firefox"),style:"#btn-open-panel{outline:3px solid #ffb224;outline-offset:3px}"});
+    await popup.close();
+  }
   await page.goto(web+"/viewer");
   const load=async(selector,input)=>{
     await page.locator(selector).setInputFiles(input);
@@ -72,6 +97,7 @@ async function run(browser){
   assert.match(alerts.pop(),/Invalid JSON/);
   assert.equal(await page.locator(".convo-item").count(),6);
   console.log("Viewer passed. Invalid JSON, selection, search, keyboard, multi-file merge and revision ordering.");
+  let firstExport;
   for(const variant of ["extension","console"]){
     await page.goto("https://chatgpt.com/");
     await page.setViewportSize({width:1120,height:1050});
@@ -90,6 +116,10 @@ async function run(browser){
         const u=new URL(url), p=u.pathname;
         let result={items:[]};
         if(p.includes("/auth/session"))result={accessToken:"test"};
+        if(p.endsWith("/memories"))result={memories:[
+          {content:"I prefer metric units in recipes.",status:"warm"},
+          {content:"I am planning a trip to Kyoto.",status:"warm"}
+        ]};
         if(p.includes("/accounts/check/"))result={accounts:{a:{account:{account_id:"test-account"}}}};
         if(p.endsWith("/conversations") && !u.searchParams.get("is_archived") && u.searchParams.get("offset")==="0"){
           result={items:[{id:"sample",title:"Kyoto",update_time:1767142800}],total:1};
@@ -108,6 +138,13 @@ async function run(browser){
     }else await page.addScriptTag({content:read("gpt2claude-console.js")});
     const panel=page.locator("#g2c-panel");
     await panel.waitFor();
+    await panel.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+    if(variant==="extension")await guideShot("export","#g2c-panel","#g2c-btn-memory",305);
+    else await guideShot("panel","#g2c-panel",'[data-tab="export"]',182);
+    await page.locator("#g2c-btn-memory").click();
+    await page.waitForFunction(()=>blobs.length===1);
+    firstExport=await page.evaluate(()=>blobs.pop().text());
+    assert.match(firstExport,/I prefer metric units in recipes/);
     if(capture && variant==="extension")await panel.screenshot({path:screenshot("panel"),animations:"disabled"});
     if(capture && variant==="console"){
       await page.evaluate(()=>document.body.style.background="#101010");
@@ -138,6 +175,18 @@ async function run(browser){
     assert.equal(await page.evaluate(()=>blobs.at(-1).text()),report);
     console.log(variant+" passed. Cancel, retry, confirm once and save exact diagnostic preview.");
   }
+  await page.setViewportSize({width:900,height:860});
+  await page.goto(web+"/viewer");
+  await guideShot("files",".drop-zone-inner",".file-btn");
+  await page.setViewportSize({width:500,height:860});
+  await load("#file-input",file("chatgpt_memories.md",firstExport));
+  assert.equal(await page.locator("#memory-list .memory-item").count(),2);
+  await guideShot("review","#panel-memories",".memory-item:first-child",278);
+  await page.locator("#memory-search").fill("metric");
+  await page.locator("#memory-list .memory-item mark").waitFor();
+  assert.equal(await page.locator("#memory-list .memory-item").count(),1);
+  await guideShot("check","#panel-memories","#memory-search",190);
+  console.log("Sample memories passed. Export, viewer and search.");
   if (capture) {
     await page.goto(web+"/build/artwork.html");
     await page.locator("figure img").evaluate(img=>img.decode());
@@ -154,6 +203,9 @@ async function run(browser){
     assert.equal(await page.locator("#firefox-download").getAttribute("href"),release);
   }
   assert.equal(await page.locator(".pending").count(),0);
+  assert.ok(await page.locator("#start").isVisible());
+  await page.locator('.hero [href="#install"]').click();
+  await page.locator("#install:visible").waitFor();
   const guides=["firefox","chrome","edge","brave","safari"];
   const selected=()=>page.locator('[role="tab"][aria-selected="true"]').getAttribute("id");
   console.log("Default browser guide:",await selected());
@@ -216,6 +268,52 @@ async function run(browser){
   await page.locator("#copy-script").click();
   assert.ok(await page.locator("#copy-status[data-error]").isVisible());
   assert.equal(await page.locator("#script-source").getAttribute("href"),"gpt2claude-console.js?v="+version);
+  const steps=["start","install","save","find","share","check"];
+  async function atStep(step,width){
+    await page.locator("#"+step+":visible").waitFor();
+    assert.equal(await page.locator(".lesson:visible").count(),1);
+    assert.equal(await page.locator('.route [aria-current="step"]').getAttribute("href"),"#"+step);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,"Overflow at "+step);
+    for(const photo of await page.locator(".lesson:visible .example img:visible").all()){
+      await photo.evaluate(img=>{img.loading="eager";return img.decode();});
+      assert.ok(await photo.evaluate(img=>img.naturalWidth===Number(img.getAttribute("width"))));
+    }
+    if(process.env.PREVIEW_DIR && width!==320)await page.locator("#walkthrough").screenshot({
+      path:path.join(process.env.PREVIEW_DIR,"lesson-"+step+"-"+width+".png")
+    });
+  }
+  for(const width of [1366,390,320]){
+    await page.setViewportSize({width,height:844});
+    await page.locator('.hero a[href="#start"]').click();
+    await atStep("start",width);
+    await page.locator('.pick a[href="#install-firefox"]').click();
+    assert.equal(await selected(),"install-firefox");
+    for(const step of steps.slice(1)){
+      await atStep(step,width);
+      await page.locator("#"+step+" summary").first().click();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+      await page.locator("#"+step+" summary").first().click();
+      if(step!=="check")await page.locator("#"+step+" .move .btn").click();
+    }
+    await page.locator("#check .prev").click();
+    await page.locator("#share:visible").waitFor();
+    await page.goBack();
+    await page.locator("#check:visible").waitFor();
+    await page.reload();
+    await page.locator("#check:visible").waitFor();
+  }
+  for(const name of guides){
+    await page.locator('.route [href="#start"]').click();
+    await page.locator('.pick a[href="#install-'+name+'"]').press("Enter");
+    await page.locator("#steps-"+name+":visible").waitFor();
+    assert.equal(await selected(),"install-"+name);
+  }
+  await page.locator('#script-option a[href="#install-firefox"]').click();
+  await page.locator("#firefox-download:visible").waitFor();
+  await page.locator('.route [href="#share"]').click();
+  await page.locator("#share:visible").waitFor();
+  assert.equal(await page.locator("#share a").first().getAttribute("href"),"https://claude.ai/");
+  console.log("Walkthrough passed. Five browsers, all steps, images, help, reload and history at three widths.");
   assert.deepEqual(errors,[]);
   assert.deepEqual(alerts,[]);
   console.log("Homepage passed. Five browser guides, keyboard navigation, clipboard parity and fallback, three widths.");

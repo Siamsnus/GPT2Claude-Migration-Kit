@@ -12,6 +12,7 @@
 
 <p align="center">
   <b><a href="https://gpt2claude.com">Website</a></b> ·
+  <a href="https://gpt2claude.com/#start">First export guide</a> ·
   <a href="https://gpt2claude.com/viewer">Viewer</a> ·
   <a href="#how-to-run-it">How to run it</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -20,6 +21,8 @@
 # GPT2Claude Migration Kit
 
 Save ChatGPT chats, memories and instructions to your device. Browse them offline, then choose what to share with Claude. You can also export Library files and generated images.
+
+**[New here? Start with one preference.](https://gpt2claude.com/#start)** Follow the six illustrated steps to save your memories, find the downloaded file and check what Claude kept. Firefox has a signed extension if you prefer to avoid running code yourself.
 
 **[Download Firefox 3.0.2](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi)** · [Release notes and checksums](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2) · [Open the viewer](https://siamsnus.github.io/GPT2Claude-Migration-Kit/viewer)
 

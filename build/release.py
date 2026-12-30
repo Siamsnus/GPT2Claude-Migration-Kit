@@ -15,8 +15,10 @@ PAYLOAD = (
     "popup/popup.js",
 )
 BROWSERS = ("firefox", "chrome", "edge", "brave", "safari")
+GUIDE_SHOTS = ("firefox", "panel", "export", "files", "review", "check")
 SITE = ("index.html", "viewer.html", "404.html", "og-image.png",
         "docs/img/viewer.png", "gpt2claude-console.js",
+        *(f"docs/img/start/{name}.png" for name in GUIDE_SHOTS),
         *(f"docs/img/browsers/{name}.png" for name in BROWSERS))
 VERSION = json.loads((EXT / "manifest.json").read_bytes())["version"]
 STEM = "gpt2claude-migration-kit-" + VERSION
@@ -61,6 +63,10 @@ def check_sources():
     require("og-image.png?v=" + VERSION in page and "docs/img/viewer.png?v=" + VERSION in page,
             "Check the image versions")
     anchors = set(re.findall(r'id="([^"]+)"', page))
+    for target in re.findall(r'href="#([\w-]+)"', page):
+        require(target in anchors, f"Missing homepage target: {target}")
+    for name in GUIDE_SHOTS:
+        require(f'src="docs/img/start/{name}.png"' in page, f"Missing walkthrough image: {name}")
     panel = text("extension/content/panel.js")
     for name in re.findall(r'https://gpt2claude\.com/#([\w-]+)', panel):
         require(name in anchors, f"Broken homepage anchor: {name}")

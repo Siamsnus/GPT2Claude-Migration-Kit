@@ -23,7 +23,7 @@ The optional browser suite needs Playwright and a Chromium browser. Install Play
 node tests/browser.cjs
 ```
 
-The suite uses an isolated, offline profile and fulfills its test routes locally. Use `--screenshots` to refresh the README images, `console.png` and sharing artwork. Run the Firefox extension through [Mozilla’s development tools](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/) in a separate test profile. A temporary install and offline fixtures cannot prove compatibility with a live account.
+The suite uses an isolated, offline profile and fulfills its test routes locally. Use `--screenshots` to refresh the README images, `console.png` and sharing artwork. Run `node tests/browser.cjs --guide-screenshots` separately to refresh the highlighted first export walkthrough with sample data. Check the image dimensions in `index.html` after refreshing. Run the Firefox extension through [Mozilla’s development tools](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/) in a separate test profile. A temporary install and offline fixtures cannot prove compatibility with a live account.
 
 Before publication, check the signed add-on on Firefox. On a controlled test account, compare known chat counts, saved and updated memory dates, alternate replies and project chats against the source. Confirm cancelling a download leaves the selection eligible, then confirm a saved file and verify only unchanged chats are skipped. Never commit these files or a real diagnostic log.
 
