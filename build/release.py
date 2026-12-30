@@ -14,8 +14,10 @@ PAYLOAD = (
     "icons/icon-48.png", "icons/icon-128.png", "popup/popup.html", "popup/popup.css",
     "popup/popup.js",
 )
+BROWSERS = ("firefox", "chrome", "edge", "brave", "safari")
 SITE = ("index.html", "viewer.html", "404.html", "og-image.png",
-        "docs/img/viewer.png", "gpt2claude-console.js")
+        "docs/img/viewer.png", "gpt2claude-console.js",
+        *(f"docs/img/browsers/{name}.png" for name in BROWSERS))
 VERSION = json.loads((EXT / "manifest.json").read_bytes())["version"]
 STEM = "gpt2claude-migration-kit-" + VERSION
 
@@ -51,7 +53,11 @@ def check_sources():
         require(button and f'href="{asset}"' in button.group(), "Link Firefox to the GitHub release")
         require(graph["@graph"][0].get("downloadUrl") == asset and asset in text("README.md"),
                 "Check Firefox download metadata and README")
-    require(page.count("gpt2claude-console.js?v=" + VERSION) == 2, "Check console source and copy URLs")
+    require(f'id="script-source" href="gpt2claude-console.js?v={VERSION}"' in page,
+            "Check the shared console source and copy URL")
+    for name in BROWSERS:
+        require(f'id="install-{name}"' in page and f'id="steps-{name}"' in page and
+                f'src="docs/img/browsers/{name}.png"' in page, f"Check the {name} guide")
     require("og-image.png?v=" + VERSION in page and "docs/img/viewer.png?v=" + VERSION in page,
             "Check the image versions")
     anchors = set(re.findall(r'id="([^"]+)"', page))

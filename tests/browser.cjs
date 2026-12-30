@@ -36,7 +36,7 @@ async function run(browser){
     const url=new URL(route.request().url());
     const item=routes.get(url.origin+url.pathname);
     if(item)return route.fulfill({status:200,contentType:item[0]+"; charset=utf-8",body:item[1]});
-    if(url.origin===web && /^\/docs\/img\/(panel|viewer|banner)\.png$/.test(url.pathname)){
+    if([web,"https://gpt2claude.com"].includes(url.origin) && /^\/docs\/img\/(panel|viewer|banner|browsers\/(firefox|chrome|edge|brave|safari))\.png$/.test(url.pathname)){
       return route.fulfill({path:path.join(root,url.pathname),contentType:"image/png"});
     }
     return route.abort();
@@ -154,19 +154,71 @@ async function run(browser){
     assert.equal(await page.locator("#firefox-download").getAttribute("href"),release);
   }
   assert.equal(await page.locator(".pending").count(),0);
+  const guides=["firefox","chrome","edge","brave","safari"];
+  const selected=()=>page.locator('[role="tab"][aria-selected="true"]').getAttribute("id");
+  console.log("Default browser guide:",await selected());
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await page.locator(".browser-list img").count(),guides.length);
+  assert.ok(await page.locator(".browser-list img").evaluateAll(images=>images.every(img=>img.naturalWidth===64)));
+  await page.goto(web+"/#install-edge");
+  assert.equal(await selected(),"install-edge");
+  await page.locator("#install-edge").press("ArrowRight");
+  assert.equal(await selected(),"install-brave");
+  await page.keyboard.press("Home");
+  assert.equal(await selected(),"install-firefox");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await selected(),"install-safari");
+  assert.ok(await page.locator("#steps-safari .untested").isVisible());
+  assert.match(await page.locator("#steps-safari").innerText(),/Web Inspector/);
+  await page.reload();
+  assert.equal(await selected(),"install-safari");
   for(const width of [1366,390,320]){
     await page.setViewportSize({width,height:844});
-    if(process.env.PREVIEW_DIR) await page.screenshot({path:path.join(process.env.PREVIEW_DIR,"homepage-"+width+".png")});
-    const actual=await page.evaluate(()=>document.documentElement.scrollWidth);
-    assert.equal(actual,width,"Homepage width at "+width);
+    if(process.env.PREVIEW_DIR) {
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.screenshot({path:path.join(process.env.PREVIEW_DIR,"homepage-"+width+".png")});
+    }
+    for(const name of guides){
+      await page.locator("#install-"+name).click();
+      assert.equal(await selected(),"install-"+name);
+      assert.equal(new URL(page.url()).hash,"#install-"+name);
+      assert.equal(await page.locator('[role="tabpanel"]:visible').getAttribute("id"),"steps-"+name);
+      assert.equal(await page.locator("#firefox-download").isVisible(),name==="firefox");
+      assert.equal(await page.locator("#copy-script").isVisible(),name!=="firefox");
+      assert.equal(await page.locator("#console-safety").isVisible(),name!=="firefox");
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,name+" width at "+width);
+      if(process.env.PREVIEW_DIR && width!==320) await page.locator("#install").screenshot({
+        path:path.join(process.env.PREVIEW_DIR,name+"-"+width+".png")
+      });
+    }
   }
-  await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{value:{writeText:async s=>window.copied=s}}));
+  await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+    write:async ([item])=>{window.copied=await (await item.getType("text/plain")).text();}
+  }}));
   await page.locator("#copy-script").click();
   await page.waitForFunction(()=>window.copied);
   assert.equal(await page.evaluate(()=>window.copied),read("gpt2claude-console.js"));
+  await page.locator("#install-chrome").click();
+  await page.evaluate(()=>{
+    window.copied=null;
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async s=>window.copied=s}});
+  });
+  await page.locator("#copy-script").click();
+  await page.waitForFunction(()=>window.copied);
+  assert.equal(await page.evaluate(()=>window.copied),read("gpt2claude-console.js"));
+  await page.route(web+"/gpt2claude-console.js?**",route=>route.fulfill({status:200,body:"<html>Unavailable</html>"}));
+  await page.evaluate(()=>window.copied=null);
+  await page.locator("#copy-script").click();
+  await page.locator("#copy-status[data-error]").waitFor();
+  assert.equal(await page.evaluate(()=>window.copied),null);
+  await page.unroute(web+"/gpt2claude-console.js?**");
+  await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{value:undefined}));
+  await page.locator("#copy-script").click();
+  assert.ok(await page.locator("#copy-status[data-error]").isVisible());
+  assert.equal(await page.locator("#script-source").getAttribute("href"),"gpt2claude-console.js?v="+version);
   assert.deepEqual(errors,[]);
   assert.deepEqual(alerts,[]);
-  console.log("Homepage passed. Clipboard parity and three viewport widths. No page errors.");
+  console.log("Homepage passed. Five browser guides, keyboard navigation, clipboard parity and fallback, three widths.");
 }
 (async()=>{
   const browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.BROWSER_PATH});
