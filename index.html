@@ -8,9 +8,9 @@
 <link rel="canonical" href="https://gpt2claude.com/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#131313">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="https://gpt2claude.com/favicon.ico" sizes="any">
+<link rel="icon" href="https://gpt2claude.com/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="https://gpt2claude.com/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GPT2Claude Migration Kit">
 <meta property="og:title" content="Move from ChatGPT to Claude and take everything with you">
@@ -105,7 +105,7 @@
 
 <nav aria-label="Main">
   <div class="wrap">
-    <a class="brand" href="/">GPT<span>&gt;&gt;</span>CLAUDE</a>
+    <a class="brand" href="./">GPT<span>&gt;&gt;</span>CLAUDE</a>
     <div class="navlinks">
       <a href="#install">Install</a>
       <a href="#exports">What you get</a>
@@ -124,7 +124,7 @@
     <p class="lede">Export your ChatGPT conversations, memories, custom instructions, Library files and generated images in a few minutes. It runs in your browser, and nothing is uploaded anywhere.</p>
     <div class="cta">
       <a class="btn" href="#install">Get the export tool</a>
-      <a class="btn ghost" href="/viewer">Open the viewer</a>
+      <a class="btn ghost" href="viewer">Open the viewer</a>
     </div>
     <div class="stats" aria-label="Key facts">
       <div class="stat"><b>5</b><span>Kinds of export</span></div>
@@ -151,7 +151,7 @@
           <li>Open <a href="https://chatgpt.com" rel="noopener">chatgpt.com</a> and log in.</li>
           <li>Click the toolbar icon, then "Open export panel".</li>
         </ol>
-        <a class="btn" href="/downloads/gpt2claude-migration-kit-3.0.0.xpi">Download for Firefox</a>
+        <a class="btn" href="https://gpt2claude.com/downloads/gpt2claude-migration-kit-3.0.0.xpi">Download for Firefox</a>
         <p class="note">Needs Firefox 140 or newer.</p>
       </div>
       <div class="card">
@@ -165,7 +165,7 @@
           <li>Paste the script and press Enter.</li>
         </ol>
         <button class="btn" id="copy-script" type="button">Copy script</button>
-        <a class="btn ghost" href="/gpt2claude-console.js">Read the script</a>
+        <a class="btn ghost" href="gpt2claude-console.js">Read the script</a>
         <span id="copy-status" role="status" aria-live="polite"></span>
         <p class="note">The panel stays until you reload the page. Paste again to bring it back. In Safari, turn on the Develop menu first (Settings, Advanced).</p>
       </div>
@@ -240,12 +240,12 @@
       <div class="card">
         <h3>Conversation viewer</h3>
         <p>Drop your export in and read it like a chat app: search, model filter, other versions of a reply side by side, reasoning, attachments and sources. Works offline.</p>
-        <div class="cta"><a class="btn ghost" href="/viewer">Open viewer</a></div>
+        <div class="cta"><a class="btn ghost" href="viewer">Open viewer</a></div>
       </div>
       <div class="card">
         <h3>Persona editor</h3>
         <p>For power users. Reads OpenAI's official data export and pulls out every memory operation ChatGPT ever made about you.</p>
-        <div class="cta"><a class="btn ghost" href="/persona">Open persona editor</a></div>
+        <div class="cta"><a class="btn ghost" href="https://gpt2claude.com/persona">Open persona editor</a></div>
       </div>
     </div>
   </div>
@@ -282,7 +282,7 @@
     <details><summary>What happened to the bookmarklet?</summary><p>It is retired. The tool outgrew what a bookmark can hold, and the console script does the same job in every browser.</p></details>
     <details><summary>How long does a ChatGPT export take?</summary><p>Memories and instructions take seconds. Conversations take roughly 2 to 3 minutes for a few hundred chats and about 25 minutes for 3,000 or more. Library files and images depend on their size. Keep the tab open.</p></details>
     <details><summary>Does it work with a free ChatGPT account?</summary><p>Yes. It works with free and paid personal accounts. Team and Enterprise workspaces are less tested; if something is missing there, send us the diagnostic report.</p></details>
-    <details><summary>How do I read the exported files?</summary><p>Open the <a href="/viewer">Conversation Viewer</a> and drop your file into it. It shows your chats, other versions of replies, reasoning, attachments and sources, and it works offline.</p></details>
+    <details><summary>How do I read the exported files?</summary><p>Open the <a href="viewer">Conversation Viewer</a> and drop your file into it. It shows your chats, other versions of replies, reasoning, attachments and sources, and it works offline.</p></details>
     <details><summary>The export stopped or shows a warning. What now?</summary><p>Wait a minute, reload chatgpt.com and run it again; finished chats are skipped. If it keeps failing, open the Debug tab, run the API check, download the diagnostic report and attach it to an issue on <a href="https://github.com/siamsnus/GPT2Claude-Migration-Kit/issues" rel="noopener">GitHub</a>. The report contains no chat text, titles or names.</p></details>
     <details><summary>Will OpenAI ban me for exporting my data?</summary><p>The tool reads your own data through your own session, using the same interfaces the ChatGPT website uses. Those interfaces are undocumented and OpenAI's terms restrict automated extraction, so read <a href="https://openai.com/policies/row-terms-of-use/" rel="noopener">the terms</a> and decide for yourself.</p></details>
     <details><summary>Why not use OpenAI's official export?</summary><p>You can, and the Persona editor reads it. The official export arrives by email as one large archive in a raw format that is hard to read or hand to another assistant. This tool gives you ready-to-use files in minutes, and you choose what to take.</p></details>
@@ -304,7 +304,7 @@
   if (!btn) return;
   btn.addEventListener("click", function () {
     status.textContent = "Loading…";
-    fetch("/gpt2claude-console.js", { cache: "no-cache" })
+    fetch("gpt2claude-console.js", { cache: "no-cache" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
       .then(function (t) { return navigator.clipboard.writeText(t).then(function () { return t.length; }); })
       .then(function (n) { status.textContent = "Copied (" + Math.round(n / 1024) + " KB). Now paste it in the console on chatgpt.com."; })
