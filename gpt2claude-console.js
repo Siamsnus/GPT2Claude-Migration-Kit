@@ -1,6 +1,6 @@
-// GPT2Claude Migration Kit v3.0.1, console version. https://gpt2claude.com
+// GPT2Claude Migration Kit v3.0.2, console version. https://gpt2claude.com
 // Paste into the browser console on chatgpt.com while logged in. Same code as the Firefox extension.
-// Runs only in this tab, talks only to chatgpt.com, sends nothing anywhere. MIT License.
+// Runs in this tab. Files can also come from provider download URLs. MIT License.
 (function() {
 
   if (document.getElementById("g2c-panel")) { return "GPT2Claude: the panel is already open."; }
@@ -22,7 +22,7 @@
       try { mem = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { mem = {}; }
       return mem;
     }
-    function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); return true; } catch (e) { mem = null; return false; } }
     var DEFAULTS = { autoIncrement: true, includeArchived: true, includeShared: true, includeBranches: true, includeThinking: true, includeAccountDetails: false, notifyComplete: false };
     function handle(m) {
       var d = load();
@@ -30,15 +30,15 @@
       if (m.type === "getPreviousIds") return d.exportedIds || {};
       if (m.type === "getSettings") return d.settings || DEFAULTS;
       if (m.type === "getLastExport") return (d.exportHistory && d.exportHistory[0]) || null;
-      if (m.type === "saveSettings") { d.settings = m.settings; save(); return { success: true }; }
-      if (m.type === "clearHistory") { d.exportHistory = []; d.exportedIds = {}; save(); return { success: true }; }
+      if (m.type === "saveSettings") { d.settings = m.settings; return { success: save() }; }
+      if (m.type === "clearHistory") { d.exportHistory = []; d.exportedIds = {}; return { success: save() }; }
       if (m.type === "saveExport") {
         var h = d.exportHistory || [];
         h.unshift({ date: new Date().toISOString(), conversations: m.count || 0, errors: m.errors || 0, size: m.size || "0 KB", type: m.exportType || "Full export" });
         d.exportHistory = h.slice(0, 20);
         var ids = d.exportedIds || {};
-        for (var i = 0; m.successfulIds && i < m.successfulIds.length; i++) ids[m.successfulIds[i]] = true;
-        d.exportedIds = ids; save(); return { success: true };
+        (m.revisions || []).forEach(function(row) { ids[row.key] = row.revision; });
+        d.exportedIds = ids; return { success: save() };
       }
       return null; // "notify" and anything else: nothing to do without an extension
     }
@@ -50,22 +50,23 @@
     } };
   })();
 
-// GPT2Claude Migration Kit — Export Engine v3.0.1
+// GPT2Claude Migration Kit — Export Engine v3.0.2
 // Core export logic — all API interaction happens here
 // Fixes: current_node traversal, batch ID matching, shared pagination,
-//        rich content handling, successfulIds tracking, truncation recovery
+//        rich content handling, confirmed revisions, truncation recovery
 // v2.8:  sidebar project discovery (paged), full branch export, visible warnings,
 //        scheduled tasks, Library files and generated images (zip)
 
 var G2C = (function() {
   "use strict";
 
-  var VERSION = "3.0.1";
+  var VERSION = "3.0.2";
   var BUILD = "";
   var _curMapping = null, _curPath = null, _inBranch = 0; // mapping of the chat being processed, for fragment checks
   var BATCH_SIZE = 10;
   var token = null;
   var accountInfo = null;
+  var historyScope = null;
   var logCallback = null;
   var warnings = [];
   var exportOpts = { includeThinking: true };
@@ -75,21 +76,15 @@ var G2C = (function() {
   }
 
   // ══ Diagnostics recorder ══
-  // Records what the tool did so problems can be analysed from a report.
-  // It stores endpoint names, status codes, timings, counts and field names.
-  // It never stores chat text, titles, project names, file names, links or tokens.
+  // Local UI strings and API inspection data never go into a shared report.
+  // Only aggregate counters are selected in buildDiagnosticReport.
   var PM = "\u2063"; // invisible marker around private text inside log lines
   function priv(v) { return PM + String(v == null ? "" : v).split(PM).join("") + PM; }
   function showText(v) { return String(v).split(PM).join(""); }
-  function redactText(v) {
-    var parts = String(v).split(PM);
-    for (var i = 1; i < parts.length; i += 2) parts[i] = "\u2039" + parts[i].length + " chars\u203a";
-    return parts.join("");
-  }
   function bump(obj, key, by) { key = String(key); obj[key] = (obj[key] || 0) + (by || 1); }
   function newDiag() {
     return {
-      started: new Date().toISOString(), t0: Date.now(), calls: [], calls_dropped: 0, endpoints: {}, log: [], warnings: [],
+      calls: 0, failed: 0, endpoints: Object.create(null), logCount: 0, warningCount: 0,
       content: { nodes: 0, content_types: {}, empty_by_type: {}, part_types: {}, roles: {}, recipients: {}, metadata_keys: {},
                  fallback_structured: 0, fallback_json: 0, fallback_text_field: 0, fallback_json_types: {}, unknown_part_keys: {},
                  content_keys_by_type: {}, part_keys_by_type: {}, placeholder_thinking: 0,
@@ -97,27 +92,30 @@ var G2C = (function() {
                  citation_metadata_keys: {}, paragen_keys: {} },
       conversations: { processed: 0, keys: {}, no_mapping: 0, no_current_node: 0, zero_messages: 0, node_buckets: {},
                        with_branches: 0, branches: 0, branch_messages: 0, max_branch_messages: 0 },
-      scan: null, download: null, library: null, images: null, file_downloads: [], api_check: null, dom: null
+      scan: null, download: null, library: null, images: null, file_downloads: [], api_check: null
     };
   }
   var diag = newDiag();
 
-  function scrubUrl(u) {
+  // Fixed names only. Never copy query parameters, slugs or arbitrary hosts.
+  function routeName(url) {
+    var path;
     try {
-      var x = new URL(String(u), "https://chatgpt.com");
-      var mask = function(v) {
-        return String(v).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "{uuid}")
-          .replace(/g-p-[0-9a-f]+/g, "{project}").replace(/g-[A-Za-z0-9]{6,}/g, "{gizmo}")
-          .replace(/file[-_][A-Za-z0-9]{8,}/g, "{file}").replace(/user-[A-Za-z0-9]{8,}/g, "{user}");
-      };
-      var path = mask(x.pathname).split("/").map(function(seg) { return seg.length > 28 && seg.indexOf("{") === -1 ? "{id}" : seg; }).join("/");
-      var qs = [];
-      x.searchParams.forEach(function(v, k) {
-        var mv = mask(v);
-        qs.push(k + "=" + (mv.length <= 28 && /^[\w.{}\-]*$/.test(mv) ? mv : "<" + v.length + ">"));
-      });
-      return (x.hostname === "chatgpt.com" ? "" : x.hostname) + path + (qs.length ? "?" + qs.join("&") : "");
-    } catch (e) { return "<url>"; }
+      var u = new URL(url, "https://chatgpt.com");
+      if (u.origin !== "https://chatgpt.com") return "external";
+      path = u.pathname;
+    } catch (_) { return "other"; }
+    if (path === "/api/auth/session") return "session";
+    if (path === "/backend-api/conversations/batch") return "batch";
+    if (path === "/backend-api/conversations") return u.searchParams.get("is_archived") === "true" ? "archived" : "list";
+    if (path === "/backend-api/memories") return "memories";
+    if (path === "/backend-api/shared_conversations") return "shared_list";
+    if (path.startsWith("/backend-api/conversation/")) return "chat";
+    if (path.startsWith("/backend-api/share/")) return "shared_chat";
+    if (path.startsWith("/backend-api/gizmos/")) return "projects";
+    if (path.startsWith("/backend-api/files/")) return "files";
+    if (path.startsWith("/backend-api/my/recent/image_gen")) return "images";
+    return "other";
   }
 
   function shapeOf(j) {
@@ -137,59 +135,32 @@ var G2C = (function() {
     } catch (e) { return null; }
   }
 
-  function recordCall(rec) {
-    if (diag.calls.length < 4000) diag.calls.push(rec); else diag.calls_dropped++;
-    var key = rec.m + " " + rec.u.replace(/=[^&]*/g, "");
-    var ep = diag.endpoints[key] || (diag.endpoints[key] = { n: 0, status: {}, ms_total: 0, ms_max: 0 });
-    ep.n++; bump(ep.status, rec.s); ep.ms_total += rec.ms || 0; if ((rec.ms || 0) > ep.ms_max) ep.ms_max = rec.ms;
-  }
-
-  // Every request the engine makes goes through here.
-  var HEAVY = /\/conversations\/batch|\/backend-api\/conversation\/|\/backend-api\/share\//;
-  // File contents (Library files, images) are the user's own data: record status and type, never look inside.
-  function isFileContent(u) {
-    try {
-      var x = new URL(String(u), "https://chatgpt.com");
-      if (!/(^|\.)chatgpt\.com$/.test(x.hostname)) return true;
-      if (/\/estuary\//.test(x.pathname) || /\/content$/.test(x.pathname)) return true;
-      return !(x.pathname.indexOf("/backend-api/") === 0 || x.pathname.indexOf("/api/") === 0);
-    } catch (e) { return true; }
-  }
   async function fetch(url, init) {
-    var t0 = Date.now();
-    var rec = { t: t0 - diag.t0, m: (init && init.method) || "GET", u: scrubUrl(url) };
+    var start = Date.now(), status = 0;
     try {
-      var resp = await globalThis.fetch(url, init);
-      rec.s = resp.status; rec.ms = Date.now() - t0;
-      recordCall(rec);
-      try {
-        var ct = (resp.headers && resp.headers.get && resp.headers.get("content-type")) || "";
-        var len = resp.headers && resp.headers.get && resp.headers.get("content-length");
-        if (len) rec.bytes = Number(len);
-        if (ct.indexOf("json") > -1 && resp.clone && !HEAVY.test(String(url)) && !isFileContent(url)) {
-          resp.clone().json().then(function(j) {
-            rec.shape = shapeOf(j);
-            if (resp.status !== 200 && j && j.detail) rec.err = JSON.stringify(j.detail).substring(0, 240);
-          }).catch(function() {});
-        } else if (ct) { rec.type = ct.split(";")[0]; }
-      } catch (e) {}
-      return resp;
-    } catch (e) {
-      rec.s = 0; rec.ms = Date.now() - t0; rec.err = String(e && e.message).substring(0, 240);
-      recordCall(rec);
-      throw e;
+      var response = await globalThis.fetch(url, init);
+      status = response.status;
+      return response;
+    } finally {
+      var key = routeName(url);
+      var ep = diag.endpoints[key] || (diag.endpoints[key] = { calls: 0, status: {}, total_ms: 0 });
+      diag.calls++;
+      ep.calls++;
+      ep.total_ms += Math.max(0, Date.now() - start);
+      if (status < 200 || status >= 300) diag.failed++;
+      bump(ep.status, Number.isInteger(status) && status >= 100 && status <= 599 ? status : 0);
     }
   }
 
   function log(msg, type) {
-    if (diag.log.length < 5000) diag.log.push({ t: Date.now() - diag.t0, type: type || "", m: redactText(msg) });
+    diag.logCount++;
     if (logCallback) logCallback(showText(msg), type);
   }
 
   // A warning is something the user must see: data may be missing.
   function warn(msg) {
     warnings.push(showText(msg));
-    diag.warnings.push(redactText(msg));
+    diag.warningCount++;
     log("WARNING: " + msg, "error");
   }
   function getWarnings() { return warnings.slice(); }
@@ -219,7 +190,14 @@ var G2C = (function() {
       var accounts = data.accounts || {};
       var keys = Object.keys(accounts).filter(function(k) { return k !== "default"; });
       if (keys.length === 0) return null;
-      var acct = accounts[keys[0]].account || {};
+      var acct = (accounts[keys[0]] || {}).account || {};
+      // Without an unambiguous account, include the chats again. The local history
+      // needs a stable scope, not the account details from the export.
+      if (keys.length === 1 && globalThis.crypto && crypto.subtle) {
+        var bytes = new TextEncoder().encode(String(acct.account_id || keys[0]));
+        var digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+        historyScope = Array.from(digest, function(b) { return b.toString(16).padStart(2, "0"); }).join("");
+      }
       accountInfo = {
         account_id: acct.account_id || keys[0],
         plan_type: acct.plan_type || "unknown",
@@ -295,7 +273,7 @@ var G2C = (function() {
     document.body.appendChild(a); a.click();
     document.body.removeChild(a);
     setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
-    log("Downloaded: " + filename, "success");
+    log("Download requested: " + filename, "success");
   }
 
   function estimateTime(count) {
@@ -814,44 +792,57 @@ var G2C = (function() {
     };
   }
 
-  // ── Scan Conversations ──
+  // A short page is not a terminator. Stop at an empty page, an explicit
+  // safety limit, or a repeated page with no new records.
+  async function readList(label, url, onPage) {
+    var rows = [], seen = new Set(), offset = 0, total = null;
+    var shortPages = 0, duplicates = 0, pages = 0;
+    try {
+      for (; pages < 2000; pages++) {
+        var res = await fetch(url + offset, { credentials: "include", headers: headers() });
+        if (res.status !== 200) throw new Error("HTTP " + res.status);
+        var page = await res.json();
+        if (!page || !Array.isArray(page.items)) throw new Error("unexpected list format");
+        if (Number.isSafeInteger(page.total)) total = Math.max(total || 0, page.total);
+        if (!page.items.length) break;
+        var before = rows.length, invalid = 0;
+        page.items.forEach(function(item) {
+          if (!item || typeof item.id !== "string" || !item.id) { invalid++; return; }
+          if (seen.has(item.id)) { duplicates++; return; }
+          seen.add(item.id);
+          rows.push(item);
+        });
+        if (invalid) warn(label + " skipped " + invalid + " records without an ID.");
+        if (rows.length === before) {
+          warn(label + " stopped at a repeated or unreadable page. Some chats may be missing.");
+          break;
+        }
+        if (onPage) onPage(rows, before);
+        if (page.items.length < 100) shortPages++;
+        offset += page.items.length;
+        await delay(500);
+      }
+      if (pages === 2000) warn(label + " reached the page limit. Check the export for missing chats.");
+    } catch (error) {
+      if (!rows.length && onPage) throw error;
+      warn(label + " stopped early. Some chats may be missing.");
+    }
+    if (total !== null && total !== rows.length) {
+      warn(label + " returned " + rows.length + " unique chats, but reported " + total + ". Check for missing chats.");
+    }
+    return { rows: rows, shortPages: shortPages, duplicates: duplicates };
+  }
+
   async function scanConversations(onCount, scanSettings) {
     clearWarnings();
     await authenticate();
-    var conversations = [];
-    var offset = 0;
     var modelCounts = {};
     log("Scanning conversation list...");
-
-    // Main conversation list. ChatGPT sometimes returns a page with fewer than 100 items in the
-    // middle of the list, so a short page is not the end. Only an empty page is.
-    var seenIds = {}, dupes = 0, shortPages = 0, pages = 0;
-    while (pages < 2000) {
-      var resp = await fetch("https://chatgpt.com/backend-api/conversations?offset=" + offset + "&limit=100&order=updated", {
-        credentials: "include", headers: headers()
-      });
-      if (resp.status !== 200) throw new Error("Could not get conversations (HTTP " + resp.status + ")");
-      var items = (await resp.json()).items || [];
-      pages++;
-      log("Batch: " + items.length + " conversations (offset " + offset + ")");
-      if (offset === 0 && items.length > 0) {
-        log("API fields: " + Object.keys(items[0]).join(", "));
-      }
-      if (items.length === 0) break;
-      for (var i = 0; i < items.length; i++) {
-        if (!items[i] || !items[i].id) continue;
-        if (seenIds[items[i].id]) { dupes++; continue; }
-        seenIds[items[i].id] = true;
-        conversations.push(items[i]);
-        var model = getModel(items[i]);
-        modelCounts[model] = (modelCounts[model] || 0) + 1;
-      }
-      if (onCount) onCount(conversations.length, modelCounts);
-      if (items.length < 100) { shortPages++; log("Short page (" + items.length + " items) at offset " + offset + ", checking for more…"); }
-      offset += items.length;
-      await delay(500);
-    }
-    if (dupes > 0) log("Skipped " + dupes + " repeated list entries");
+    var main = await readList("Chat list", "https://chatgpt.com/backend-api/conversations?limit=100&order=updated&offset=", function(rows, start) {
+      for (var i = start; i < rows.length; i++) bump(modelCounts, getModel(rows[i]));
+      if (onCount) onCount(rows.length, modelCounts);
+    });
+    var conversations = main.rows;
     log("Total conversations: " + conversations.length);
 
     // ── Project Discovery (v2.8: sidebar API first, then scan, DOM only as last resort) ──
@@ -885,7 +876,11 @@ var G2C = (function() {
           }
           sbPages++;
           sbCursor = sb.json.cursor;
-          if (!sbCursor || sbSeen[sbCursor]) break;
+          if (!sbCursor) break;
+          if (sbSeen[sbCursor] || sbPages === 400) {
+            warn("The project list stopped early. Check for missing projects.");
+            break;
+          }
           sbSeen[sbCursor] = true;
           await delay(400);
         }
@@ -931,7 +926,7 @@ var G2C = (function() {
         discovery: { projects_api_ok: sidebarOk, projects_api_pages: typeof sbPages === "number" ? sbPages : 0,
                      projects_api_found: typeof sbNew === "number" ? sbNew : 0, conversation_scan_extra: scanNew,
                      page_links_extra: typeof domNew === "number" ? domNew : 0 },
-        projects: [], list_item_keys: conversations[0] ? Object.keys(conversations[0]) : []
+        projects: []
       };
 
       if (!sidebarOk) {
@@ -944,7 +939,7 @@ var G2C = (function() {
       var projectIds = Object.keys(projectMap);
       if (projectIds.length > 0) {
         log("Found " + projectIds.length + " project(s) via " + projectSources.join(" + "));
-        var existingIds = {};
+        var existingIds = Object.create(null);
         for (var ei = 0; ei < conversations.length; ei++) existingIds[conversations[ei].id] = ei;
 
         for (var pi = 0; pi < projectIds.length; pi++) {
@@ -963,7 +958,7 @@ var G2C = (function() {
           var cursor = 0;
           var projNew = 0;
           var projTotal = 0;
-          var projPages = 0;
+          var projPages = 0, cursors = new Set();
           while (projPages < 2000) {
             var pc = await apiGet("https://chatgpt.com/backend-api/gizmos/" + projId + "/conversations?cursor=" + encodeURIComponent(cursor));
             if (pc.status !== 200 || !pc.json) {
@@ -974,9 +969,11 @@ var G2C = (function() {
             }
             projPages++;
             var pcData = pc.json;
-            var pcItems = pcData.items || [];
+            var pcItems = pcData.items;
+            if (!Array.isArray(pcItems)) { warn("Could not read a project page. Some chats may be missing."); break; }
             projTotal += pcItems.length;
             for (var pci = 0; pci < pcItems.length; pci++) {
+              if (!pcItems[pci] || !pcItems[pci].id) { warn("A project chat has no ID and could not be exported."); continue; }
               pcItems[pci]._project = projName;
               pcItems[pci]._project_id = projId;
               if (existingIds[pcItems[pci].id] === undefined) {
@@ -990,6 +987,11 @@ var G2C = (function() {
             }
             if (onCount) onCount(conversations.length, modelCounts);
             if (pcData.cursor == null || pcItems.length === 0) break;
+            if (cursors.has(String(pcData.cursor)) || projPages === 2000) {
+              warn("Project pagination stopped early. Some chats may be missing.");
+              break;
+            }
+            cursors.add(String(pcData.cursor));
             cursor = pcData.cursor;
             await delay(500);
           }
@@ -1011,32 +1013,10 @@ var G2C = (function() {
     if (!scanSettings || scanSettings.includeShared !== false) {
       try {
         log("Checking shared conversations...");
-        var sharedAll = [];
-        var sharedOffset = 0;
-        var sharedPage = 0;
-        var sharedSeen = {};
-        while (sharedPage < 50) {
-          var shResp = await fetch("https://chatgpt.com/backend-api/shared_conversations?order=updated&limit=100&offset=" + sharedOffset, {
-            credentials: "include", headers: headers()
-          });
-          if (shResp.status !== 200) break;
-          var shItems = (await shResp.json()).items || [];
-          if (shItems.length === 0) break;
-          var dupes = 0;
-          for (var shi = 0; shi < shItems.length; shi++) {
-            if (sharedSeen[shItems[shi].id]) { dupes++; }
-            else { sharedSeen[shItems[shi].id] = true; sharedAll.push(shItems[shi]); }
-          }
-          if (dupes === shItems.length) break; // this endpoint ignores paging and returned the same list again
-          log("Shared: " + sharedAll.length + " fetched (page " + (sharedPage + 1) + ")");
-          if (shItems.length < 100) break;
-          if (dupes > shItems.length * 0.5) break;
-          sharedOffset += shItems.length;
-          sharedPage++;
-          await delay(500);
-        }
+        var sharedAll = (await readList("Shared list",
+          "https://chatgpt.com/backend-api/shared_conversations?order=updated&limit=100&offset=")).rows;
         if (sharedAll.length > 0) {
-          var mainIds = {};
+          var mainIds = Object.create(null);
           for (var mi = 0; mi < conversations.length; mi++) mainIds[conversations[mi].id] = mi;
           var shNew = 0;
           for (var sa = 0; sa < sharedAll.length; sa++) {
@@ -1053,29 +1033,18 @@ var G2C = (function() {
           }
           log("Shared links: " + sharedAll.length + " (" + shNew + " not already in your chat list)");
         } else { log("No shared conversations"); }
-      } catch (e) { log("Shared check: " + e.message); }
+      } catch (e) { warn("Shared chat list could not be read."); }
     }
 
     // ── Archived Conversations ──
     if (!scanSettings || scanSettings.includeArchived !== false) {
       try {
         log("Checking archived conversations...");
-        var archived = [];
-        var archOffset = 0;
-        while (true) {
-          var archResp = await fetch("https://chatgpt.com/backend-api/conversations?is_archived=true&limit=100&offset=" + archOffset, {
-            credentials: "include", headers: headers()
-          });
-          if (archResp.status !== 200) break;
-          var archItems = (await archResp.json()).items || [];
-          if (archItems.length === 0) break;
-          for (var ai = 0; ai < archItems.length; ai++) { archItems[ai]._archived = true; archived.push(archItems[ai]); }
-          if (archItems.length < 100) break;
-          archOffset += archItems.length;
-          await delay(500);
-        }
+        var archived = (await readList("Archived list",
+          "https://chatgpt.com/backend-api/conversations?is_archived=true&limit=100&offset=")).rows;
+        archived.forEach(function(item) { item._archived = true; });
         if (archived.length > 0) {
-          var archIds = {};
+          var archIds = Object.create(null);
           for (var ae = 0; ae < conversations.length; ae++) archIds[conversations[ae].id] = ae;
           var archNew = 0;
           for (var ar = 0; ar < archived.length; ar++) {
@@ -1085,13 +1054,13 @@ var G2C = (function() {
           }
           log("Archived: " + archived.length + " found (" + archNew + " new)");
         } else { log("No archived conversations"); }
-      } catch (e) { log("Archived check: " + e.message); }
+      } catch (e) { warn("Archived chat list could not be read."); }
     }
 
     if (onCount) onCount(conversations.length, modelCounts);
     try {
       var ds = diag.scan || (diag.scan = { main_list: conversations.length, discovery: null, projects: [] });
-      ds.short_pages = shortPages; ds.repeated_entries = dupes;
+      ds.short_pages = main.shortPages; ds.repeated_entries = main.duplicates;
       ds.total = conversations.length; ds.by_origin = {}; ds.in_projects = 0; ds.archived = 0; ds.shared_only = 0; ds.also_shared = 0; ds.models = modelCounts;
       for (var di = 0; di < conversations.length; di++) {
         var dcv = conversations[di];
@@ -1107,295 +1076,221 @@ var G2C = (function() {
     return conversations;
   }
 
-  // ── Fetch Individual Conversation ──
-  async function fetchOne(id) {
-    return await fetch("https://chatgpt.com/backend-api/conversation/" + id, {
-      credentials: "include", headers: headers()
+  function fetchOne(id, signal) {
+    return fetch("https://chatgpt.com/backend-api/conversation/" + encodeURIComponent(id), {
+      credentials: "include", headers: headers(), signal: signal
     });
   }
 
-  async function fetchShared(shareId) {
-    return await fetch("https://chatgpt.com/backend-api/share/" + shareId, {
-      credentials: "include", headers: headers()
+  // Skip only an explicitly confirmed revision under the same account and settings.
+  // Untimed chats, ambiguous accounts and pre-3.0.2 boolean records stay eligible.
+  function revisionOf(chat, opts) {
+    if (!historyScope || !chat.id) return null;
+    var updated = getTimestamp({ update_time: chat.update_time, updated_at: chat.updated_at });
+    if (!Number.isFinite(updated) || updated <= 0) return null;
+    var key = JSON.stringify([historyScope, chat.id, !!chat._shared,
+      opts.includeBranches !== false, opts.includeThinking !== false]);
+    return { key: key, revision: updated };
+  }
+
+  function alreadySaved(chat, history, opts) {
+    var record = revisionOf(chat, opts || {});
+    return !!(record && history && history[record.key] === record.revision);
+  }
+
+  function checkCancelled(signal) {
+    if (signal && signal.aborted) throw new DOMException("Download cancelled", "AbortError");
+  }
+
+  function pause(ms, signal) {
+    checkCancelled(signal);
+    if (!signal) return delay(ms);
+    return new Promise(function(resolve, reject) {
+      function cancel() {
+        clearTimeout(timer);
+        reject(new DOMException("Download cancelled", "AbortError"));
+      }
+      var timer = setTimeout(function() {
+        signal.removeEventListener("abort", cancel);
+        resolve();
+      }, ms);
+      signal.addEventListener("abort", cancel, { once: true });
     });
   }
 
-  // ── Download Conversations (fix #1,#3,#8: ID matching, successfulIds, error reporting) ──
-  async function downloadConversations(conversations, skipIds, onProgress, opts) {
+  async function requestChat(request, signal) {
+    for (var attempt = 0; attempt <= 3; attempt++) {
+      checkCancelled(signal);
+      var response = await request();
+      if (response.status !== 429) return response;
+      if (attempt === 3) {
+        var limit = new Error("Rate limit persisted. Try again later. Export history is unchanged.");
+        limit.name = "RateLimitError";
+        throw limit;
+      }
+      log("Rate limited. Waiting 30 seconds before retry " + (attempt + 1) + " of 3.", "error");
+      await pause(30000, signal);
+    }
+  }
+
+  function stopIfNeeded(error, signal) {
+    checkCancelled(signal);
+    if (error.name === "RateLimitError" || error.name === "AbortError") throw error;
+  }
+
+  function needsVerification(conv) {
+    if (!conv.create_time || !conv.update_time) return false;
+    var age = (conv.update_time - conv.create_time) / 86400;
+    return (age > 30 && conv._mapping_node_count < 40) ||
+      (age > 7 && conv._mapping_node_count < 20) || (age > 1 && conv.message_count < 4);
+  }
+
+  async function downloadConversations(conversations, history, onProgress, opts) {
     await authenticate();
-    var pOpts = { includeBranches: !opts || opts.includeBranches !== false };
-    exportOpts.includeThinking = !opts || opts.includeThinking !== false;
-    var metaMap = {};
-    for (var i = 0; i < conversations.length; i++) metaMap[conversations[i].id] = conversations[i];
-
-    var regular = [];
-    var shared = [];
-    for (var j = 0; j < conversations.length; j++) {
-      if (skipIds && skipIds[conversations[j].id]) continue;
-      if (conversations[j]._shared) shared.push(conversations[j]);
-      else regular.push(conversations[j]);
-    }
-
+    opts = opts || {};
+    var signal = opts.signal;
+    var options = { includeBranches: opts.includeBranches !== false, includeThinking: opts.includeThinking !== false };
+    exportOpts.includeThinking = options.includeThinking;
+    var pending = conversations.filter(function(chat) { return !alreadySaved(chat, history, options); });
+    var regular = pending.filter(function(chat) { return !chat._shared; });
+    var shared = pending.filter(function(chat) { return chat._shared; });
+    var total = pending.length, startTime = Date.now();
     var output = {
-      export_date: new Date().toISOString(),
-      tool: "GPT2Claude Migration Kit v" + VERSION,
-      format_version: 8,
-      options: { include_branches: pOpts.includeBranches, include_thinking: exportOpts.includeThinking },
-      warnings: [],
-      account: accountInfo || null,
-      total_conversations: regular.length + shared.length,
-      conversations: []
+      export_date: new Date().toISOString(), tool: "GPT2Claude Migration Kit v" + VERSION,
+      format_version: 8, options: { include_branches: options.includeBranches, include_thinking: options.includeThinking },
+      warnings: [], total_conversations: total, conversations: []
     };
-    var success = 0, errors = 0;
-    var successfulIds = [];
-    var failed = [];
-    var total = regular.length + shared.length;
-    var startTime = Date.now();
+    var success = 0, failed = [], revisions = [];
+    var checked = 0, recovered = 0, batchEnabled = true;
 
-    function pushSuccess(conv) {
-      output.conversations.push(conv);
-      if (conv && conv.id) successfulIds.push(conv.id);
-      success++;
+    function parse(detail, meta) {
+      if (!detail || (!meta._shared && (detail.conversation_id || detail.id) &&
+          (detail.conversation_id || detail.id) !== meta.id)) throw new Error("Unexpected chat record");
+      var conv = processConversation(detail, meta, options);
+      if (!conv.message_count) throw new Error("No readable messages");
+      if (meta._shared) { conv.shared = true; conv.share_id = meta._share_id; }
+      return conv;
     }
 
-    function pushError(id, title, reason) {
-      errors++;
-      failed.push({ id: id, title: title, reason: reason });
-      output.conversations.push({ id: id, title: title, error: reason });
+    async function single(meta) {
+      var res = await requestChat(function() {
+        if (!meta._shared) return fetchOne(meta.id, signal);
+        return fetch("https://chatgpt.com/backend-api/share/" + encodeURIComponent(meta._share_id), {
+          credentials: "include", headers: headers(), signal: signal
+        });
+      }, signal);
+      if (res.status !== 200) throw new Error("HTTP " + res.status);
+      return parse(await res.json(), meta);
     }
 
-    // ── Batch download (fix #3: match by ID, retry missing) ──
-    if (regular.length > 0) {
-      log("Using batch download (10 at a time)…");
-      var batchFails = 0;
-      var useBatch = true;
-
-      for (var bi = 0; bi < regular.length && useBatch; bi += BATCH_SIZE) {
-        var batch = regular.slice(bi, bi + BATCH_SIZE);
-        var batchIds = batch.map(function(c) { return c.id; });
-
+    // A missing, empty or suspect batch entry gets one individual verification.
+    // Preserve readable partial data on failure, but never advance its history.
+    async function collect(meta, detail) {
+      checkCancelled(signal);
+      var conv = null, problem = null;
+      if (detail) {
+        try { conv = parse(detail, meta); } catch (_) { /* retry individually */ }
+      }
+      if (!conv || needsVerification(conv)) {
+        if (detail) checked++;
         try {
-          var batchResp = await fetch("https://chatgpt.com/backend-api/conversations/batch", {
-            method: "POST", credentials: "include",
-            headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-            body: JSON.stringify({ conversation_ids: batchIds })
+          var verified = await single(meta);
+          if (conv && verified.message_count < conv.message_count) {
+            problem = "Individual and batch responses disagree";
+          } else {
+            if (detail && (!conv || verified.message_count > conv.message_count)) {
+              recovered++;
+              verified._truncation_recovered = true;
+            }
+            conv = verified;
+          }
+        } catch (error) {
+          stopIfNeeded(error, signal);
+          problem = conv ? "Could not verify completeness" : "No readable messages or response";
+          if (/^HTTP \d{3}$/.test(error.message)) problem += " (" + error.message + ")";
+        }
+        await pause(500, signal);
+      }
+      if (problem) {
+        var entry = conv || { id: meta.id, title: meta.title || "Untitled", message_count: 0, messages: [] };
+        entry.error = problem;
+        output.conversations.push(entry);
+        failed.push({ id: entry.id, title: entry.title, reason: problem });
+      } else {
+        output.conversations.push(conv);
+        success++;
+        var record = revisionOf(meta, options);
+        if (record) revisions.push(record);
+      }
+      if (onProgress) onProgress(output.conversations.length, total, meta.title || "Untitled", startTime);
+    }
+
+    for (var bi = 0; bi < regular.length; bi += BATCH_SIZE) {
+      var batch = regular.slice(bi, bi + BATCH_SIZE);
+      var byId = new Map();
+      if (batchEnabled) {
+        try {
+          var response = await requestChat(function() {
+            return fetch("https://chatgpt.com/backend-api/conversations/batch", {
+              method: "POST", credentials: "include", signal: signal,
+              headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+              body: JSON.stringify({ conversation_ids: batch.map(function(c) { return c.id; }) })
+            });
+          }, signal);
+          if (response.status !== 200) throw new Error("Batch unavailable");
+          var data = await response.json();
+          Object.values(data).forEach(function(item) {
+            if (item && (item.conversation_id || item.id)) byId.set(item.conversation_id || item.id, item);
           });
-
-          if (batchResp.status === 429) {
-            log("Rate limited, waiting 30s…", "error");
-            await delay(30000);
-            bi -= BATCH_SIZE; continue;
-          }
-
-          if (batchResp.status === 200) {
-            batchFails = 0;
-            var batchData = await batchResp.json();
-            var results = Array.isArray(batchData) ? batchData : Object.values(batchData);
-
-            // Build result map keyed by conversation ID (fix #3)
-            var resultMap = {};
-            for (var r = 0; r < results.length; r++) {
-              var rid = results[r].conversation_id || results[r].id;
-              if (rid) resultMap[rid] = results[r];
-            }
-
-            // Process each requested ID
-            for (var bi2 = 0; bi2 < batch.length; bi2++) {
-              var reqId = batch[bi2].id;
-              var detail = resultMap[reqId];
-              if (detail) {
-                try {
-                  pushSuccess(processConversation(detail, metaMap[reqId] || batch[bi2], pOpts));
-                } catch (e) {
-                  pushError(reqId, batch[bi2].title || "Unknown", e.message);
-                }
-              } else {
-                // Missing from batch — fetch individually (fix #3)
-                log("Missing from batch: " + priv(batch[bi2].title || reqId) + ", fetching individually…");
-                try {
-                  var indResp = await fetchOne(reqId);
-                  if (indResp.status === 200) {
-                    pushSuccess(processConversation(await indResp.json(), batch[bi2], pOpts));
-                  } else {
-                    pushError(reqId, batch[bi2].title || "Unknown", "HTTP " + indResp.status);
-                  }
-                } catch (e2) {
-                  pushError(reqId, batch[bi2].title || "Unknown", e2.message);
-                }
-                await delay(500);
-              }
-            }
-          } else if (batchResp.status === 422 || batchResp.status === 405 || batchResp.status === 404) {
-            log("Batch endpoint unavailable (HTTP " + batchResp.status + "), switching to individual…", "error");
-            useBatch = false;
-            bi -= BATCH_SIZE; continue;
-          } else {
-            batchFails++;
-            if (batchFails >= 3) {
-              log("Too many batch failures, switching to individual mode", "error");
-              useBatch = false;
-              bi -= BATCH_SIZE; continue;
-            }
-            log("Batch error (HTTP " + batchResp.status + "), retrying…", "error");
-            await delay(3000);
-            bi -= BATCH_SIZE; continue;
-          }
-        } catch (e) {
-          batchFails++;
-          if (batchFails >= 3) { useBatch = false; bi -= BATCH_SIZE; continue; }
-          log("Batch exception: " + e.message, "error");
-          await delay(3000);
-          bi -= BATCH_SIZE; continue;
-        }
-
-        var done = success + errors;
-        if (onProgress) onProgress(done, total, batch[batch.length - 1].title || "Untitled", startTime);
-        await delay(500);
-      }
-
-      // Individual fallback for remaining conversations
-      if (!useBatch) {
-        log("Downloading individually…");
-        var startIdx = success + errors;
-        for (var ii = startIdx; ii < regular.length; ii++) {
-          var conv = regular[ii];
-          try {
-            var iResp = await fetchOne(conv.id);
-            if (iResp.status === 429) {
-              log("Rate limited, waiting 30s…", "error");
-              await delay(30000); ii--; continue;
-            }
-            if (iResp.status === 200) {
-              pushSuccess(processConversation(await iResp.json(), conv, pOpts));
-            } else {
-              pushError(conv.id, conv.title || "Unknown", "HTTP " + iResp.status);
-            }
-          } catch (e) {
-            pushError(conv.id, conv.title || "Unknown", e.message);
-          }
-          if (onProgress) onProgress(success + errors, total, conv.title || "Untitled", startTime);
-          await delay(1000);
+          if (!byId.size) throw new Error("No batch records");
+        } catch (error) {
+          stopIfNeeded(error, signal);
+          log("Batch unavailable. Continuing with individual chats.", "error");
+          batchEnabled = false;
         }
       }
+      for (var row of batch) await collect(row, byId.get(row.id));
+      if (bi + BATCH_SIZE < regular.length) await pause(500, signal);
     }
+    for (var share of shared) await collect(share, null);
+    checkCancelled(signal);
 
-    // ── Truncation Recovery ──
-    var truncationCandidates = [];
-    for (var ti = 0; ti < output.conversations.length; ti++) {
-      var tc = output.conversations[ti];
-      if (tc.error || !tc._mapping_node_count) continue;
-      var age = 0;
-      if (tc.create_time && tc.update_time) age = (tc.update_time - tc.create_time) / 86400;
-      if ((tc.message_count === 0 && tc._mapping_node_count > 0) ||
-          (age > 30 && tc._mapping_node_count < 40) ||
-          (age > 7 && tc._mapping_node_count < 20) ||
-          (age > 1 && tc.message_count < 4)) {
-        truncationCandidates.push({ index: ti, conv: tc });
-      }
-    }
-    if (truncationCandidates.length > 0) {
-      log("Truncation check: " + truncationCandidates.length + " candidate(s), re-fetching…");
-      var recovered = 0;
-      for (var tri = 0; tri < truncationCandidates.length; tri++) {
-        var tc2 = truncationCandidates[tri];
-        try {
-          var trResp = await fetchOne(tc2.conv.id);
-          if (trResp.status === 429) { await delay(30000); tri--; continue; }
-          if (trResp.status !== 200) continue;
-          var trDetail = await trResp.json();
-          var trNodes = trDetail.mapping ? Object.keys(trDetail.mapping).length : 0;
-          if (trNodes > tc2.conv._mapping_node_count) {
-            var fixed = processConversation(trDetail, metaMap[tc2.conv.id] || null, pOpts);
-            fixed.project = tc2.conv.project;
-            fixed.project_id = tc2.conv.project_id;
-            fixed.archived = tc2.conv.archived;
-            fixed._truncation_recovered = true;
-            output.conversations[tc2.index] = fixed;
-            recovered++;
-            log("Recovered: " + priv(tc2.conv.title) + " (" + tc2.conv.message_count + " → " + fixed.message_count + " messages)");
-          }
-        } catch (e) { log("Re-fetch failed: " + priv(tc2.conv.title), "error"); }
-        await delay(500);
-      }
-      log(recovered > 0 ? "Truncation recovery: " + recovered + " recovered" : "Truncation check: all verified OK");
-    }
-
-    // ── Download Shared Conversations ──
-    if (shared.length > 0) {
-      log("Downloading " + shared.length + " shared conversation(s)…");
-      for (var si = 0; si < shared.length; si++) {
-        var shareId = shared[si]._share_id;
-        try {
-          var sResp = await fetchShared(shareId);
-          if (sResp.status === 429) { await delay(30000); si--; continue; }
-          if (sResp.status === 200) {
-            var proc = processConversation(await sResp.json(), shared[si], pOpts);
-            proc.shared = true; proc.share_id = shareId;
-            pushSuccess(proc);
-          } else {
-            pushError(shared[si].id, shared[si].title || "Shared", "HTTP " + sResp.status);
-          }
-        } catch (e) {
-          pushError(shared[si].id, shared[si].title || "Shared", e.message);
-        }
-        if (onProgress) onProgress(success + errors, total, shared[si].title || "Shared", startTime);
-        await delay(1000);
-      }
-    }
-
-    // ── Finalize ──
-    var brConvs = 0, brTotal = 0, brMsgs = 0;
-    for (var bc = 0; bc < output.conversations.length; bc++) {
-      var oc = output.conversations[bc];
-      if (oc && oc.branch_count) { brConvs++; brTotal += oc.branch_count; brMsgs += oc.branch_message_count || 0; }
-    }
-    if (brTotal > 0) {
-      log(brConvs + " conversation(s) have regenerated or edited branches: " + brTotal + " branch(es), " + brMsgs + " message(s) — " +
-        (pOpts.includeBranches ? "included" : "NOT included (turned off in Settings)"));
-    }
-    if (errors > 0) warn(errors + " conversation(s) could not be downloaded. They are listed in the export with an \"error\" field.");
-    output.branch_summary = { conversations_with_branches: brConvs, branches: brTotal, branch_messages: brMsgs, included: pOpts.includeBranches };
+    var branches = { conversations_with_branches: 0, branches: 0, branch_messages: 0, included: options.includeBranches };
+    output.conversations.forEach(function(item) {
+      if (!item.branch_count) return;
+      branches.conversations_with_branches++;
+      branches.branches += item.branch_count;
+      branches.branch_messages += item.branch_message_count || 0;
+    });
+    output.branch_summary = branches;
+    if (failed.length) warn(failed.length + " chat(s) were unreadable or unverified. Look for the error field and retry them.");
     output.warnings = getWarnings();
+    diag.download = { requested: total, success: success, errors: failed.length,
+      skipped_incremental: conversations.length - total, truncation_candidates: checked, truncation_recovered: recovered };
     var json = JSON.stringify(output, null, 2);
-    try {
-      var reasons = {};
-      for (var fr = 0; fr < failed.length; fr++) bump(reasons, String(failed[fr].reason).substring(0, 60));
-      diag.download = { requested: total, regular: regular.length, shared: shared.length, success: success, errors: errors, error_reasons: reasons,
-        skipped_incremental: skipIds ? conversations.length - total : 0, used_batch_to_end: typeof useBatch === "undefined" ? null : useBatch,
-        truncation_candidates: truncationCandidates.length, truncation_recovered: typeof recovered === "number" ? recovered : 0,
-        branch_summary: output.branch_summary, json_bytes: json.length, seconds: Math.round((Date.now() - startTime) / 1000) };
-    } catch (e) {}
-    var sizeBytes = json.length;
-    var sizeStr = sizeBytes < 1048576 ? (sizeBytes / 1024).toFixed(0) + " KB" : (sizeBytes / 1024 / 1024).toFixed(1) + " MB";
-    downloadFile(json, "chatgpt_all_conversations.json", "application/json");
-
-    var elapsed = Math.round((Date.now() - startTime) / 1000);
-    var elapsedStr = elapsed < 60 ? elapsed + "s" : Math.round(elapsed / 60) + "m " + (elapsed % 60) + "s";
-    log("DONE! " + success + " conversations, " + errors + " errors, ~" + sizeStr, "success");
-
-    // Save to extension — only successful IDs (fix #1)
-    try {
-      var exportType = (skipIds && Object.keys(skipIds).length > 0) ? "Incremental" : "Full export";
-      browser.runtime.sendMessage({
-        type: "saveExport",
-        count: success,
-        errors: errors,
-        size: sizeStr,
-        exportType: exportType,
-        successfulIds: successfulIds
-      });
-    } catch (e) {}
-
-    return {
-      success: success,
-      errors: errors,
-      failed: failed,
-      size: sizeStr,
-      elapsed: elapsedStr,
-      branches: output.branch_summary,
-      warnings: output.warnings,
-      output: output
-    };
+    var size = fmtBytes(new Blob([json]).size);
+    function downloadAgain() {
+      if (total) downloadFile(json, "chatgpt_all_conversations.json", "application/json");
+    }
+    downloadAgain();
+    var confirmation = null;
+    function confirmSaved() {
+      if (!total || !success) return Promise.resolve(false);
+      if (!confirmation) {
+        confirmation = browser.runtime.sendMessage({
+          type: "saveExport", revisions: revisions, count: success, errors: failed.length, size: size,
+          exportType: total < conversations.length ? "Incremental" : "Full export"
+        }).then(function(result) {
+          if (!result || !result.success) throw new Error("Could not update local history");
+          return true;
+        }).catch(function(error) { confirmation = null; throw error; });
+      }
+      return confirmation;
+    }
+    var seconds = Math.round((Date.now() - startTime) / 1000);
+    return { success: success, errors: failed.length, failed: failed, size: size,
+      elapsed: seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m " + seconds % 60 + "s",
+      branches: branches, warnings: output.warnings, output: output, confirmSaved: confirmSaved, downloadAgain: downloadAgain };
   }
 
   // ── Export Instructions ──
@@ -1430,7 +1325,6 @@ var G2C = (function() {
         has_custom_instructions: readFailed ? null : filled.length > 0,
         custom_instruction_fields_filled: filled,
         scheduled_tasks: nTasks,
-        plan: accountInfo ? accountInfo.plan_type : null,
         note: readFailed ? "Custom instructions could not be read." : (filled.length ? "Custom instructions found." : "No custom instructions set.")
       },
       data: { custom_instructions: ci, scheduled_tasks_active: active, scheduled_tasks_paused: paused }
@@ -1440,7 +1334,7 @@ var G2C = (function() {
 
     if (withDetails) {
       var det = { export_date: result.export_date, tool: result.tool,
-        note: "ChatGPT's own account, feature and model details. Rarely useful outside ChatGPT. Email and user id removed.", data: {} };
+        note: "ChatGPT's own account, feature and model details. Rarely useful outside ChatGPT. This optional file may contain identifiers. Keep it private.", data: {} };
       det.data.account = await get("account", B + "/accounts/check/v4-2023-04-27");
       det.data.beta_features = await get("beta_features", B + "/settings/beta_features");
       det.data.models = await get("models", B + "/models");
@@ -1932,84 +1826,40 @@ var G2C = (function() {
 
     var changed = results.filter(function(r) { return r.changed; }).length;
     diag.api_check = { ran: new Date().toISOString(), checks: results.length, changed: changed, results: results };
-    diag.dom = domSnapshot();
     log("API check done: " + results.length + " checks, " + changed + " changed since 30 Dec 2026", changed ? "error" : "success");
     return diag.api_check;
   }
 
-  // Structure of the page only: counts, link patterns and test ids. No text.
-  function domSnapshot() {
-    var snap = { taken: new Date().toISOString() };
-    try {
-      var d = document;
-      var count = function(sel) { try { return d.querySelectorAll(sel).length; } catch (e) { return -1; } };
-      snap.path = scrubUrl(location.href);
-      snap.viewport = [window.innerWidth, window.innerHeight];
-      snap.lang = d.documentElement && d.documentElement.lang;
-      snap.selectors = {
-        'a[href*="/g/g-p-"]': count('a[href*="/g/g-p-"]'), 'a[href*="/project/"]': count('a[href*="/project/"]'),
-        'nav a[href*="g-p-"]': count('nav a[href*="g-p-"]'), 'nav': count("nav"), 'nav a': count("nav a"), 'aside': count("aside"),
-        'a[href^="/c/"]': count('a[href^="/c/"]'), '[role="dialog"]': count('[role="dialog"]'), '[role="menu"]': count('[role="menu"]'),
-        'button[aria-expanded="false"]': count('button[aria-expanded="false"]'), 'button[aria-expanded="true"]': count('button[aria-expanded="true"]'),
-        '#__NEXT_DATA__': count("#__NEXT_DATA__"), 'script': count("script"), '#g2c-panel': count("#g2c-panel")
-      };
-      snap.link_patterns = {};
-      var links = d.querySelectorAll("a[href]");
-      for (var i = 0; i < links.length && i < 3000; i++) {
-        var h = links[i].getAttribute("href") || "";
-        if (h.charAt(0) !== "/") { bump(snap.link_patterns, "(external)"); continue; }
-        bump(snap.link_patterns, scrubUrl(h).replace(/=[^&]*/g, ""));
-      }
-      snap.testids = {};
-      var t = d.querySelectorAll("[data-testid]");
-      for (var j = 0; j < t.length && j < 5000; j++) {
-        bump(snap.testids, String(t[j].getAttribute("data-testid")).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "{uuid}").replace(/\d+/g, "#").substring(0, 60));
-      }
-      var top = Object.keys(snap.testids).sort(function(a, b) { return snap.testids[b] - snap.testids[a]; }).slice(0, 120), keep = {};
-      for (var k = 0; k < top.length; k++) keep[top[k]] = snap.testids[top[k]];
-      snap.testids = keep;
-      snap.globals = {
-        __NEXT_DATA__: !!d.getElementById("__NEXT_DATA__"),
-        react_router_context: typeof window.wrappedJSObject !== "undefined" ? !!(window.wrappedJSObject.__reactRouterContext) : null,
-        remix_context: typeof window.wrappedJSObject !== "undefined" ? !!(window.wrappedJSObject.__remixContext) : null
-      };
-    } catch (e) { snap.error = e.message; }
-    return snap;
-  }
-
-  function buildDiagnosticReport(extra) {
-    var eps = {};
-    for (var k in diag.endpoints) {
-      var e = diag.endpoints[k];
-      eps[k] = { n: e.n, status: e.status, avg_ms: e.n ? Math.round(e.ms_total / e.n) : 0, max_ms: e.ms_max };
-    }
-    var nav = (typeof navigator !== "undefined") ? navigator : {};
-    return {
-      report: "GPT2Claude diagnostic report", report_version: 1, tool_version: VERSION, build: BUILD, generated: new Date().toISOString(),
-      privacy: "Contains endpoint names, status codes, timings, counts and field names. Chat text, titles, project names, file names, links and tokens are not included. Ids are replaced by placeholders.",
-      session_started: diag.started, session_seconds: Math.round((Date.now() - diag.t0) / 1000),
-      environment: { user_agent: nav.userAgent || null, language: nav.language || null, plan_type: accountInfo ? accountInfo.plan_type : null,
-        structure: accountInfo ? accountInfo.structure : null, workspace_type: accountInfo ? accountInfo.workspace_type : null,
-        feature_count: accountInfo && accountInfo.features ? accountInfo.features.length : null },
-      settings: extra || null,
-      warnings: diag.warnings, api_check: diag.api_check, page: diag.dom || domSnapshot(),
-      scan: diag.scan, download: diag.download, conversations: diag.conversations, content: diag.content,
-      library: diag.library, images: diag.images, file_downloads: diag.file_downloads,
-      endpoints: eps, calls_recorded: diag.calls.length, calls_dropped: diag.calls_dropped, calls: diag.calls, log: diag.log
-    };
-  }
-
-  function downloadDiagnosticReport(extra) {
-    var rep = buildDiagnosticReport(extra);
-    downloadFile(JSON.stringify(rep, null, 1), "gpt2claude_diagnostics.json", "application/json");
-    return rep;
+  // Never spread diag, input settings, response bodies or DOM data into this report.
+  function counts(source, keys) {
+    if (!source) return null;
+    var result = {};
+    keys.forEach(function(key) {
+      if (Number.isSafeInteger(source[key]) && source[key] >= 0) result[key] = source[key];
+    });
+    return result;
   }
 
   function getDiagSummary() {
-    var bad = 0;
-    for (var i = 0; i < diag.calls.length; i++) if (diag.calls[i].s !== 200 && diag.calls[i].s !== 206) bad++;
-    return { calls: diag.calls.length + diag.calls_dropped, not_ok: bad, warnings: diag.warnings.length, log_lines: diag.log.length,
-      api_check: diag.api_check ? { checks: diag.api_check.checks, changed: diag.api_check.changed } : null };
+    return { calls: diag.calls, not_ok: diag.failed, warnings: diag.warningCount, log_lines: diag.logCount,
+      api_check: counts(diag.api_check, ["checks", "changed"]) };
+  }
+
+  function buildDiagnosticReport() {
+    return {
+      report: "GPT2Claude diagnostic report", report_version: 2, tool_version: VERSION,
+      summary: getDiagSummary(),
+      endpoints: JSON.parse(JSON.stringify(diag.endpoints)),
+      scan: counts(diag.scan, ["total", "short_pages", "repeated_entries", "in_projects", "archived", "shared_only"]),
+      download: counts(diag.download, ["requested", "success", "errors", "skipped_incremental", "truncation_candidates", "truncation_recovered"]),
+      conversations: counts(diag.conversations, ["processed", "no_mapping", "zero_messages", "with_branches"])
+    };
+  }
+
+  function downloadDiagnosticReport(preview) {
+    var report = preview || buildDiagnosticReport();
+    downloadFile(JSON.stringify(report, null, 2), "gpt2claude_diagnostics.json", "application/json");
+    return report;
   }
 
   // Debug: save one conversation exactly as ChatGPT returns it, for working out new fields.
@@ -2039,6 +1889,7 @@ var G2C = (function() {
     exportMemories: exportMemories,
     scanConversations: scanConversations,
     downloadConversations: downloadConversations,
+    alreadySaved: alreadySaved,
     exportInstructions: exportInstructions,
     scanLibrary: scanLibrary,
     downloadLibrary: downloadLibrary,
@@ -2059,7 +1910,7 @@ var G2C = (function() {
   };
 })();
 
-// GPT2Claude Migration Kit — Panel UI Controller v3.0.1
+// GPT2Claude Migration Kit — Panel UI Controller v3.0.2
 // Fixes: wired settings, error display, notifications, model filter
 // v2.8: branch toggle, visible warnings, Library and generated-image export
 
@@ -2069,6 +1920,7 @@ var G2C = (function() {
   var panelOpen = false;
   var scannedConversations = null;
   var modelCounts = {};
+  var currentDownload = null;
   var settings = {
     autoIncrement: true,
     includeArchived: true,
@@ -2208,7 +2060,7 @@ var G2C = (function() {
         '<button class="g2c-export-btn" id="g2c-btn-instructions"><div class="g2c-btn-icon">' + ico("sliders") + '</div><div class="g2c-btn-text">Instructions<div class="g2c-btn-sub">Your custom instructions and scheduled tasks</div></div></button>' +
         '<button class="g2c-export-btn" id="g2c-btn-library"><div class="g2c-btn-icon">' + ico("folder") + '</div><div class="g2c-btn-text">Library files<div class="g2c-btn-sub">Scan first, then choose</div></div></button>' +
         '<button class="g2c-export-btn" id="g2c-btn-images"><div class="g2c-btn-icon">' + ico("image") + '</div><div class="g2c-btn-text">Generated images<div class="g2c-btn-sub">Scan first, then choose</div></div></button>' +
-        '<button class="g2c-export-btn accent" id="g2c-btn-all"><div class="g2c-btn-icon">' + ico("download") + '</div><div class="g2c-btn-text"><span>Export everything</span><div class="g2c-btn-sub">Memories, instructions and conversations</div></div></button>' +
+        '<button class="g2c-export-btn accent" id="g2c-btn-all"><div class="g2c-btn-icon">' + ico("download") + '</div><div class="g2c-btn-text"><span>Core export</span><div class="g2c-btn-sub">Memories, instructions and conversations</div></div></button>' +
         '</div>' +
       '</div>' +
       '<div id="g2c-tab-history" style="display:none"></div>' +
@@ -2223,7 +2075,7 @@ var G2C = (function() {
       '<div class="g2c-log" id="g2c-log"></div>' +
     '</div>' +
     '<div class="g2c-footer">' +
-      '<span class="g2c-footer-text">All data stays in your browser</span>' +
+      '<span class="g2c-footer-text">Exports saved locally</span>' +
       '<div class="g2c-footer-links">' +
         '<a href="' + browser.runtime.getURL("help/help.html") + '" target="_blank" rel="noopener noreferrer">Help</a>' +
         '<a href="https://github.com/siamsnus/GPT2Claude-Migration-Kit" target="_blank" rel="noopener noreferrer">GitHub</a>' +
@@ -2234,6 +2086,7 @@ var G2C = (function() {
   // ── Event Wiring ──
   function wireEvents(panel) {
     panel.querySelector("#g2c-close").addEventListener("click", function() {
+      if (currentDownload) currentDownload.abort();
       panel.style.animation = "g2c-fadein 0.2s ease-out reverse";
       setTimeout(function() { panel.remove(); panelOpen = false; }, 200);
     });
@@ -2293,12 +2146,14 @@ var G2C = (function() {
         'API check: <b id="g2c-diag-check">' + esc(check) + '</b>' +
       '</div>' +
       '<button class="g2c-export-btn" id="g2c-btn-apicheck"><div class="g2c-btn-icon">' + ico("pulse") + '</div><div class="g2c-btn-text">Run API check<div class="g2c-btn-sub">Tests every ChatGPT call the tool relies on. Read-only, about 20 seconds</div></div></button>' +
-      '<button class="g2c-export-btn" id="g2c-btn-rawchat"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Save the open chat, raw</span><div class="g2c-btn-sub">One chat exactly as ChatGPT stores it. For reporting a chat that exports wrongly</div></div></button>' +
-      '<button class="g2c-export-btn accent" id="g2c-btn-diagreport"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Download diagnostic report</span><div class="g2c-btn-sub">Everything recorded so far, as one JSON file</div></div></button>' +
+      '<button class="g2c-export-btn" id="g2c-btn-rawchat"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Save the open chat, raw</span><div class="g2c-btn-sub">Private file, including chat text. Keep it off public issue trackers.</div></div></button>' +
+      '<button class="g2c-export-btn accent" id="g2c-btn-diagreport"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Preview diagnostic report</span><div class="g2c-btn-sub">Review the exact JSON before downloading</div></div></button>' +
+      '<div id="g2c-report-review" hidden>' +
+        '<pre style="overflow:auto;max-height:200px;font:11px/1.5 monospace;color:#d8d4c8"></pre>' +
+        '<button class="g2c-export-btn" id="g2c-save-report">Save reviewed report</button>' +
+      '</div>' +
       '<div style="font-size:11px;color:#a39f94;line-height:1.6;margin-top:10px">' +
-        '<b style="color:#d8d4c8">In the report:</b> endpoint names, status codes, timings, counts, field names, page structure.<br>' +
-        '<b style="color:#d8d4c8">Never in the report:</b> chat text, titles, project names, file names, links, tokens. Ids are replaced by placeholders.<br>' +
-        'Nothing is sent anywhere. The file is saved to your computer and you choose whether to share it.' +
+        'The report summarizes request categories, statuses, timings and counts. Review it before sharing. Raw chats and account files contain private information.' +
       '</div>');
     container.querySelector("#g2c-btn-apicheck").addEventListener("click", doApiCheck);
     container.querySelector("#g2c-btn-rawchat").addEventListener("click", async function() {
@@ -2309,10 +2164,13 @@ var G2C = (function() {
       } catch (e) { addLog("Raw save failed: " + e.message, "error"); setButtonState("g2c-btn-rawchat", "error", e.message); }
     });
     container.querySelector("#g2c-btn-diagreport").addEventListener("click", function() {
-      try {
-        G2C.downloadDiagnosticReport(settings);
-        setButtonState("g2c-btn-diagreport", "done", "Saved as gpt2claude_diagnostics.json");
-      } catch (e) { addLog("Report failed: " + e.message, "error"); setButtonState("g2c-btn-diagreport", "error", e.message); }
+      var section = container.querySelector("#g2c-report-review");
+      var report = G2C.buildDiagnosticReport();
+      section.querySelector("pre").textContent = JSON.stringify(report, null, 2);
+      section.hidden = false;
+      section.querySelector("button").onclick = function() {
+        G2C.downloadDiagnosticReport(report);
+      };
     });
   }
 
@@ -2353,7 +2211,7 @@ var G2C = (function() {
         var errText = h.errors > 0 ? " · " + h.errors + " errors" : "";
         html += '<div class="g2c-history-item"><div>' +
           '<div class="g2c-history-date">' + dateStr + '</div>' +
-          '<div class="g2c-history-meta">' + (h.conversations || 0).toLocaleString() + ' conversations · ' + esc(h.size || "?") + esc(errText) + '</div>' +
+          '<div class="g2c-history-meta">' + chatCount(h.conversations || 0) + ' · ' + esc(h.size || "?") + esc(errText) + '</div>' +
         '</div><span class="g2c-history-badge ' + (isInc ? 'incremental' : 'full') + '">' + esc(h.type || "Full export") + '</span></div>';
       }
       setHTML(container, html);
@@ -2368,12 +2226,12 @@ var G2C = (function() {
       if (s) settings = s;
       normalizeSettings();
       setHTML(container, '<div class="g2c-filter-label">Export defaults</div>' +
-        buildToggle("autoIncrement", "Auto-increment (skip previous exports)", settings.autoIncrement) +
+        buildToggle("autoIncrement", "Skip unchanged chats after I confirm saving", settings.autoIncrement) +
         buildToggle("includeArchived", "Include archived conversations", settings.includeArchived) +
         buildToggle("includeShared", "Include shared conversations", settings.includeShared) +
         buildToggle("includeBranches", "Include regenerated replies and edited branches", settings.includeBranches) +
         buildToggle("includeThinking", "Include the model's reasoning summaries", settings.includeThinking) +
-        buildToggle("includeAccountDetails", "Also save ChatGPT account and model details (separate file, rarely needed)", settings.includeAccountDetails) +
+        buildToggle("includeAccountDetails", "Include a separate private account file (may contain IDs)", settings.includeAccountDetails) +
         '<div class="g2c-filter-label" style="margin-top:16px">Notifications</div>' +
         buildToggle("notifyComplete", "Notify when export completes", settings.notifyComplete) +
         '<div class="g2c-filter-label" style="margin-top:16px">Data</div>' +
@@ -2446,6 +2304,7 @@ var G2C = (function() {
   }
 
   async function doScanConversations() {
+    if (currentDownload) return;
     setButtonState("g2c-btn-convos", "running", "Scanning...");
     showArea("scan");
     setHTML(document.getElementById("g2c-scan-area"), '<div class="g2c-scan-hero">' +
@@ -2469,7 +2328,7 @@ var G2C = (function() {
         modelCounts = models;
       }, { includeArchived: settings.includeArchived, includeShared: settings.includeShared });
 
-      setButtonState("g2c-btn-convos", "done", scannedConversations.length + " conversations found");
+      setButtonState("g2c-btn-convos", "done", chatCount(scannedConversations.length) + " found");
       showFilterPanel();
     } catch (e) {
       addLog("Scan failed: " + e.message, "error");
@@ -2513,17 +2372,17 @@ var G2C = (function() {
 
     setHTML(filterArea, '<div style="text-align:center;margin-bottom:14px">' +
         '<span style="font-size:28px;font-weight:800;color:#6fe08a">' + count.toLocaleString() + '</span>' +
-        '<span style="font-size:12px;color:#a39f94"> conversations scanned</span>' +
+        '<span style="font-size:12px;color:#a39f94"> ' + (count === 1 ? 'conversation' : 'conversations') + ' scanned</span>' +
       '</div>' +
       warningsHtml(G2C.getWarnings()) +
       '<div class="g2c-filter-section"><div class="g2c-filter-label">Search conversations</div>' +
         '<input type="text" class="g2c-filter-input" id="g2c-search" placeholder="Filter by title…">' +
       '</div>' +
       modelHtml +
-      '<div class="g2c-filter-summary" id="g2c-filter-summary">' + count + ' conversations selected</div>' +
+      '<div class="g2c-filter-summary" id="g2c-filter-summary">' + chatCount(count) + ' selected</div>' +
       '<button class="g2c-export-btn accent" id="g2c-btn-download" style="margin-bottom:0">' +
         '<div class="g2c-btn-icon">' + ico("download") + '</div>' +
-        '<div class="g2c-btn-text"><span>Download ' + count + ' conversations</span>' +
+        '<div class="g2c-btn-text"><span>Download ' + chatCount(count) + '</span>' +
           '<div class="g2c-btn-sub">' + G2C.estimateTime(count) + '</div></div></button>');
 
     // Wire filter events
@@ -2550,14 +2409,18 @@ var G2C = (function() {
     });
   }
 
+  function chatCount(n) {
+    return n.toLocaleString() + (n === 1 ? " conversation" : " conversations");
+  }
+
   function updateFilterCount() {
     var filtered = getFilteredConversations();
     var summary = document.getElementById("g2c-filter-summary");
-    if (summary) summary.textContent = filtered.length + " conversations selected";
+    if (summary) summary.textContent = chatCount(filtered.length) + " selected";
     var dlBtn = document.getElementById("g2c-btn-download");
     if (dlBtn) {
       var text = dlBtn.querySelector(".g2c-btn-text span");
-      if (text) text.textContent = "Download " + filtered.length + " conversations";
+      if (text) text.textContent = "Download " + chatCount(filtered.length);
       var sub = dlBtn.querySelector(".g2c-btn-sub");
       if (sub) sub.textContent = G2C.estimateTime(filtered.length);
     }
@@ -2565,6 +2428,7 @@ var G2C = (function() {
 
   // ── Download ──
   async function doDownload() {
+    if (currentDownload) return;
     var toDownload = getFilteredConversations();
     if (toDownload.length === 0) { alert("No conversations selected."); return; }
 
@@ -2574,14 +2438,16 @@ var G2C = (function() {
     }
     // Never hand back an empty file: say so when everything selected was exported before.
     var fresh = 0;
-    for (var fi = 0; fi < toDownload.length; fi++) if (!skipIds || !skipIds[toDownload[fi].id]) fresh++;
+    for (var fi = 0; fi < toDownload.length; fi++) if (!G2C.alreadySaved(toDownload[fi], skipIds, settings)) fresh++;
     if (fresh === 0) {
-      if (!confirm("All " + toDownload.length + " selected conversations were already exported, so there is nothing new to download.\n\nDownload them again anyway?")) return;
+      if (!confirm("All " + toDownload.length + " selected conversations were unchanged since your last confirmed save.\n\nDownload them again anyway?")) return;
       skipIds = {};
     } else if (fresh < toDownload.length) {
-      addLog((toDownload.length - fresh) + " already exported, skipped. Downloading " + fresh + " new. (Turn off Auto-increment in Settings to get all.)");
+      addLog((toDownload.length - fresh) + " unchanged chats skipped. Preparing " + fresh + " new or updated chats. Turn off skipping in Settings for a full export.");
     }
 
+    if (currentDownload) return;
+    currentDownload = new AbortController();
     showArea("download");
     setHTML(document.getElementById("g2c-download-area"), '<div style="text-align:center;padding:16px 0 8px">' +
         '<span style="font-size:28px;font-weight:700;color:#6fe08a" id="g2c-dl-done">0</span>' +
@@ -2591,7 +2457,10 @@ var G2C = (function() {
       '<div style="margin:10px 0"><div class="g2c-progress-bar"><div class="g2c-progress-fill" id="g2c-dl-fill"></div></div>' +
       '<div class="g2c-progress-pct" id="g2c-dl-pct">0%</div></div>' +
       '<div class="g2c-dl-remaining" id="g2c-dl-remaining"></div>' +
-      '<div class="g2c-dl-mode">BATCH MODE · 10 AT A TIME</div>');
+      '<button class="g2c-btn-danger" id="g2c-stop">Cancel export</button>');
+    document.getElementById("g2c-stop").addEventListener("click", function() {
+      if (currentDownload) currentDownload.abort();
+    });
 
     try {
       var result = await G2C.downloadConversations(toDownload, skipIds, function(done, total, title, startTime) {
@@ -2607,7 +2476,7 @@ var G2C = (function() {
           var remaining = Math.round(secPerItem * (total - done));
           el("g2c-dl-remaining").textContent = remaining < 60 ? "~" + remaining + "s remaining" : "~" + Math.round(remaining / 60) + "m remaining";
         }
-      }, { includeBranches: settings.includeBranches !== false, includeThinking: settings.includeThinking !== false });
+      }, { signal: currentDownload.signal, includeBranches: settings.includeBranches !== false, includeThinking: settings.includeThinking !== false });
 
       showComplete(result);
 
@@ -2616,14 +2485,20 @@ var G2C = (function() {
         try {
           browser.runtime.sendMessage({
             type: "notify",
-            title: "Export Complete!",
-            message: result.success + " conversations exported (" + result.size + ")" +
+            title: "Check your download",
+            message: chatCount(result.success) + " prepared (" + result.size + ")" +
               (result.errors > 0 ? " — " + result.errors + " errors" : "")
           });
         } catch (e) {}
       }
     } catch (e) {
-      addLog("Download failed: " + e.message, "error");
+      showArea("filter");
+      var message = e.name === "AbortError" ? "Cancelled. Export history is unchanged." : "Download failed. " + e.message;
+      addLog(message, "error");
+      var summary = document.getElementById("g2c-filter-summary");
+      if (summary) summary.textContent = message;
+    } finally {
+      currentDownload = null;
     }
   }
 
@@ -2654,11 +2529,17 @@ var G2C = (function() {
     var hasWarn = result.warnings && result.warnings.length > 0;
     setHTML(area, '<div class="g2c-complete">' +
         '<div class="g2c-complete-icon">' + ico(result.errors > 0 || hasWarn ? 'warn' : 'check', 34) + '</div>' +
-        '<div class="g2c-complete-title">' + (result.errors > 0 ? 'Export complete, with errors' : hasWarn ? 'Export complete, with warnings' : 'Export complete') + '</div>' +
-        '<div class="g2c-complete-sub">' + result.success + ' conversations · ' + esc(result.size) + ' · ' + esc(result.elapsed) + '</div>' +
+        '<div class="g2c-complete-title">' + (result.errors > 0 ? 'Check incomplete chats' : hasWarn ? 'Review export warnings' : 'Check your download') + '</div>' +
+        '<div class="g2c-complete-sub">' + chatCount(result.success) + ' · ' + esc(result.size) + ' · ' + esc(result.elapsed) + '</div>' +
         branchHtml +
         errorHtml +
         warningsHtml(result.warnings) +
+      '</div>' +
+      '<div style="padding:10px 0">' +
+        (result.success ? '<button class="g2c-export-btn accent" id="g2c-confirm-save">I saved the file</button>' +
+        '<div class="g2c-btn-sub" role="status" id="g2c-save-status">Confirm after checking Downloads to update history. Only readable, verified chats count.</div>' : '') +
+        '<button class="g2c-export-btn" id="g2c-redownload">Download again</button>' +
+        '<button class="g2c-export-btn" id="g2c-reselect">Return to selection</button>' +
       '</div>' +
       '<div class="g2c-whatsnext">' +
         '<div class="g2c-whatsnext-title">What\'s next?</div>' +
@@ -2666,8 +2547,28 @@ var G2C = (function() {
           '<span style="color:#a39f94">Open the <a href="https://gpt2claude.com/viewer" target="_blank" rel="noopener noreferrer">Conversation Viewer</a> to explore your chats.</span></div>' +
         '<div class="g2c-whatsnext-item"><span class="g2c-next-head">Import to Claude</span> ' +
           '<span class="g2c-tag">RECOMMENDED</span><br>' +
-          '<span style="color:#a39f94">Follow the <a href="https://gpt2claude.com/#importing" target="_blank" rel="noopener noreferrer">import guide</a>.</span></div>' +
+          '<span style="color:#a39f94">Follow the <a href="https://gpt2claude.com/#import" target="_blank" rel="noopener noreferrer">import guide</a>.</span></div>' +
       '</div>');
+    area.querySelector("#g2c-redownload").addEventListener("click", result.downloadAgain);
+    area.querySelector("#g2c-reselect").addEventListener("click", function() {
+      showArea("filter");
+      area.replaceChildren();
+    });
+    var save = area.querySelector("#g2c-confirm-save");
+    if (save) save.addEventListener("click", async function() {
+      if (save.disabled) return;
+      save.disabled = true;
+      var status = area.querySelector("#g2c-save-status");
+      try {
+        await result.confirmSaved();
+        save.textContent = "Saved to history";
+        status.textContent = "Unchanged chats with a known revision can be skipped next time.";
+        refreshStats();
+      } catch (error) {
+        status.textContent = "Could not update history. You can retry safely.";
+        save.disabled = false;
+      }
+    });
   }
 
   async function doExportAll() {
@@ -2950,5 +2851,5 @@ var G2C = (function() {
 })();
 
   browser.runtime._open();
-  return "GPT2Claude Migration Kit v3.0.1: panel opened.";
+  return "GPT2Claude Migration Kit v3.0.2: panel opened.";
 })();
