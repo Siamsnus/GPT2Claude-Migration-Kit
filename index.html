@@ -254,7 +254,7 @@
           <li>Sign in to <a href="https://chatgpt.com" rel="noopener">ChatGPT</a>.</li>
           <li>Click the toolbar icon and select “Open export panel”.</li>
         </ol>
-        <a id="firefox-download" class="btn" href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi" data-mirror="/downloads/gpt2claude-migration-kit-3.0.2.xpi">Download for Firefox</a>
+        <a id="firefox-download" class="btn" href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi">Download for Firefox</a>
         <p class="note">Signed v3.0.2 · Firefox 140+ on desktop · <a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2" rel="noopener">Release notes and checksums</a></p>
       </div>
       <div class="card">
@@ -396,9 +396,6 @@
 
 <script>
 (function () {
-  // GitHub Pages serves the release asset. The main site also ships an identical local copy.
-  var firefox = document.getElementById("firefox-download");
-  if (location.hostname === "gpt2claude.com") firefox.href = firefox.dataset.mirror;
   var btn = document.getElementById("copy-script"), status = document.getElementById("copy-status");
   if (!btn) return;
   btn.addEventListener("click", function () {

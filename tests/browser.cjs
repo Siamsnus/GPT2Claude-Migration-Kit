@@ -148,11 +148,11 @@ async function run(browser){
   }
   const version=JSON.parse(read("extension/manifest.json")).version;
   const xpi="gpt2claude-migration-kit-"+version+".xpi";
-  await page.goto("https://gpt2claude.com/");
-  assert.equal(await page.locator("#firefox-download").getAttribute("href"),"/downloads/"+xpi);
-  await page.goto(web+"/");
-  assert.equal(await page.locator("#firefox-download").getAttribute("href"),
-    "https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v"+version+"/"+xpi);
+  const release="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v"+version+"/"+xpi;
+  for(const url of ["https://gpt2claude.com/",web+"/"]){
+    await page.goto(url);
+    assert.equal(await page.locator("#firefox-download").getAttribute("href"),release);
+  }
   assert.equal(await page.locator(".pending").count(),0);
   for(const width of [1366,390,320]){
     await page.setViewportSize({width,height:844});

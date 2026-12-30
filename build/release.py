@@ -45,10 +45,12 @@ def check_sources():
     graph = json.loads(page.split('<script type="application/ld+json">')[1].split("</script>")[0])
     require(graph["@graph"][0]["softwareVersion"] == VERSION, "Check structured metadata")
     require("Migration Kit v" + VERSION + " " in page, "Check homepage version")
-    require("/downloads/" + STEM + ".xpi" in page, "Check site XPI location")
     if 'id="firefox-download"' in page:
-        asset = "/releases/download/v" + VERSION + "/" + STEM + ".xpi"
-        require(asset in page and asset in text("README.md"), "Check public Firefox URLs")
+        asset = f"https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v{VERSION}/{STEM}.xpi"
+        button = re.search(r'<a\b[^>]*\bid="firefox-download"[^>]*>', page)
+        require(button and f'href="{asset}"' in button.group(), "Link Firefox to the GitHub release")
+        require(graph["@graph"][0].get("downloadUrl") == asset and asset in text("README.md"),
+                "Check Firefox download metadata and README")
     require(page.count("gpt2claude-console.js?v=" + VERSION) == 2, "Check console source and copy URLs")
     require("og-image.png?v=" + VERSION in page and "docs/img/viewer.png?v=" + VERSION in page,
             "Check the image versions")
@@ -123,7 +125,6 @@ def main():
                 require(digest == args.signed_sha256.lower(), "XPI changed during packaging")
             (out / dest).write_bytes(data)
             hashes.append(digest + "  " + dest)
-        items.append(("site/downloads/" + STEM + ".xpi", out / (STEM + ".xpi")))
         site = out / (STEM + "-site.zip")
     else:
         unsigned = out / (STEM + "-unsigned.zip")
