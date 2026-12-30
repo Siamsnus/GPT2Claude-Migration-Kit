@@ -72,6 +72,16 @@ async function run(browser){
     await popup.close();
   }
   await page.goto(web+"/viewer");
+  const viewerTitle=await page.title();
+  assert.match(viewerTitle,/ChatGPT Export Viewer/);
+  assert.equal(await page.locator('link[rel=canonical]').getAttribute("href"),"https://gpt2claude.com/viewer");
+  const viewerDescription=await page.locator('meta[name=description]').getAttribute("content");
+  assert.match(viewerDescription,/offline/i);
+  for(const [field,expected] of [["title",viewerTitle],["description",viewerDescription]]){
+    for(const attr of ['property="og:'+field+'"','name="twitter:'+field+'"']){
+      assert.equal(await page.locator("meta["+attr+"]").getAttribute("content"),expected);
+    }
+  }
   const load=async(selector,input)=>{
     await page.locator(selector).setInputFiles(input);
     await page.evaluate(()=>readQueue);
@@ -227,6 +237,8 @@ async function run(browser){
   assert.deepEqual(questions,faq.mainEntity.map(q=>({name:q.name,text:q.acceptedAnswer.text})));
   assert.equal(await page.locator("h1").count(),1);
   assert.equal(await page.locator('link[rel=canonical]').getAttribute("href"),"https://gpt2claude.com/");
+  assert.notEqual(await page.title(),viewerTitle);
+  assert.notEqual(await page.locator('meta[name=description]').getAttribute("content"),viewerDescription);
   for(const link of await page.locator(".hero .stat").all()){
     const target=await link.getAttribute("href");
     await link.click();
