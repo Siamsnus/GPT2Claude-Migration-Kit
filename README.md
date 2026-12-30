@@ -79,9 +79,13 @@ The kit skips confirmed conversations only for the same account, revision and br
 
 ## Using your files with Claude
 
-- Review dated memories and remove sensitive or stale entries. Follow [Claude’s memory import guide](https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude) and check the result.
-- Copy selected preferences into your personal settings or project instructions.
-- Share relevant excerpts for context. Keep your original archive. Claude may not retain everything or recreate earlier chats.
+Choose the guide that fits what you have saved.
+
+- [Continue a ChatGPT conversation in Claude](https://gpt2claude.com/#history) with a worked example of a trip itinerary.
+- [Move memories, writing preferences and project instructions](https://gpt2claude.com/#import) into the appropriate Claude settings.
+- [Open an existing ChatGPT export ZIP](https://gpt2claude.com/#archive) and search the extracted conversation files without installing the exporter.
+
+Review dated memories and leave out private or outdated entries. Check the result against [Claude’s memory import guide](https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude). Keep the original archive. The kit does not recreate your chat list inside Claude.
 
 ## Privacy and support
 
@@ -101,7 +105,7 @@ node tests/export.test.cjs
 python build/release.py --check
 ```
 
-See the [release guide](docs/releasing.md) for offline UI tests, screenshots, packaging and verification. The static site uses `index.html`, `viewer.html`, `404.html`, `og-image.png`, the console bundle, the viewer screenshot and the icons in `docs/img/browsers/`. The hosted persona editor is managed separately.
+See the [release guide](docs/releasing.md) for offline UI tests, screenshots, packaging and verification. The static site uses `index.html`, `viewer.html`, `404.html`, `og-image.png`, the console bundle, the viewer screenshot, the icons in `docs/img/browsers/` and the walkthrough images in `docs/img/start/`. The hosted persona editor is managed separately.
 
 ## License and credits
 

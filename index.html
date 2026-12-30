@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GPT2Claude: export ChatGPT conversations, memories and files to Claude</title>
-<meta name="description" content="Free, open-source ChatGPT export tool. Save your conversations, memories, custom instructions, Library files and generated images, then bring them to Claude. Review exports locally and choose what to share.">
+<title>Move from ChatGPT to Claude | Free GPT2Claude Migration Kit</title>
+<meta name="description" content="Export ChatGPT conversations, memories and custom instructions. Search your chat history offline and learn how to bring selected context into Claude for free.">
 <link rel="canonical" href="https://gpt2claude.com/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#131313">
@@ -13,13 +13,14 @@
 <link rel="apple-touch-icon" href="https://gpt2claude.com/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GPT2Claude Migration Kit">
-<meta property="og:title" content="Bring your ChatGPT context to Claude">
-<meta property="og:description" content="Export ChatGPT conversations, memories, instructions, Library files and images. Free, open source, runs in your browser.">
+<meta property="og:title" content="Move from ChatGPT to Claude with GPT2Claude">
+<meta property="og:description" content="Save a searchable copy of your chats, import memories and continue a project in Claude. Follow the illustrated guide or open an existing export.">
+<meta property="og:image:alt" content="GPT2Claude Migration Kit and its offline conversation viewer">
 <meta property="og:url" content="https://gpt2claude.com/">
 <meta property="og:image" content="https://gpt2claude.com/og-image.png?v=3.0.2-2b57ac33">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Bring your ChatGPT context to Claude">
-<meta name="twitter:description" content="Export ChatGPT conversations, memories, instructions, Library files and images. Free, open source, runs in your browser.">
+<meta name="twitter:title" content="Move from ChatGPT to Claude with GPT2Claude">
+<meta name="twitter:description" content="Save a searchable copy of your chats, import memories and continue a project in Claude. Follow the illustrated guide or open an existing export.">
 <meta name="twitter:image" content="https://gpt2claude.com/og-image.png?v=3.0.2-2b57ac33">
 <script type="application/ld+json">
 {
@@ -33,7 +34,7 @@
       "operatingSystem": "Desktop Firefox 140+, Chrome, Edge and Brave. Safari on macOS is untested.",
       "softwareVersion": "3.0.2",
       "downloadUrl": "https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi",
-      "description": "Save ChatGPT conversations and memories locally. Review files offline and choose what to share with Claude.",
+      "description": "Free, open-source tool for exporting ChatGPT memories, conversations, custom instructions, Library files and generated images. Browse saved chats offline and choose what to share with Claude.",
       "offers": {
         "@type": "Offer",
         "price": "0",
@@ -52,50 +53,74 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "Where does my data go?",
+          "name": "Can I import my entire ChatGPT history into Claude?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The kit reads from ChatGPT in your browser and saves files locally. It has no export upload service. Anything you share with Claude or post on GitHub leaves your device."
+            "text": "GPT2Claude doesn’t turn old conversations into separate Claude chats. Keep your history in the viewer, then copy the messages you want to build on into a new conversation. Claude’s memory import is for facts and preferences."
           }
         },
         {
           "@type": "Question",
-          "name": "Can I use the viewer without installing anything?",
+          "name": "Can I switch to Claude without a browser extension?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Open the viewer and choose your downloaded conversations or memories file. Use “Save for offline use” to keep a copy of the viewer on your computer."
+            "text": "Yes. To move one preference, type it into Claude’s memory import box. To read old chats, extract an official OpenAI export and open its conversation JSON files in the viewer. Neither option requires the extension or console script."
           }
         },
         {
           "@type": "Question",
-          "name": "What if the download stops?",
+          "name": "Is GPT2Claude free?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Check your browser’s downloads. Select Download again if needed. Confirm saving only after checking the file. If you closed the tab, rerun the export."
+            "text": "Yes. The migration kit and offline viewer are free and open source under the MIT license. You don’t need a GPT2Claude account or an API key. Your ChatGPT and Claude accounts have their own features and limits."
           }
         },
         {
           "@type": "Question",
-          "name": "Why did a chat appear twice?",
+          "name": "Can I export just one ChatGPT conversation?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Chats without reliable revision or account information are included again. New messages and changed export options also make a chat eligible."
+            "text": "Yes. Choose Conversations in the export panel, filter by a distinctive word in the title, and check that the download button shows one chat. If several titles match, narrow the search or copy the relevant exchange by hand."
           }
         },
         {
           "@type": "Question",
-          "name": "How can I report an issue?",
+          "name": "Which file should I open in the ChatGPT export viewer?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Describe the problem without sharing your chats. The Debug tab previews a summary for troubleshooting. Review it before sharing. Keep raw chats and account files private."
+            "text": "For chats from the kit, choose chatgpt_all_conversations.json. For saved memories, choose chatgpt_memories.md. For custom instructions, choose chatgpt_instructions.json. If you have a ZIP, extract it before selecting files."
           }
         },
         {
           "@type": "Question",
-          "name": "How does this differ from the official export?",
+          "name": "Why are my archived chats missing?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The kit offers filters and a local viewer. It relies on undocumented interfaces that may change. Check the applicable terms before using it."
+            "text": "Check the account you’re signed in to. In the export panel, open Settings and turn on “Include archived conversations” before scanning again. Check the warnings when the scan ends. The kit can’t recover deleted conversations."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does my second export have fewer chats?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "If you confirmed saving a previous download, the kit can skip unchanged chats. To make a fresh copy of everything available, turn off “Skip unchanged chats after I confirm saving” in Settings, clear any filters and run the export again."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What should I do if a download stops?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Look in your browser’s Downloads list first. If a conversation file failed, use Download again while the panel is open. If you already closed ChatGPT, reopen it and repeat the export. Confirm saving only after you have checked the file."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How can I report an export problem without sharing my chats?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Include the kit version, your browser and the steps that led to the problem. Use invented examples. The Debug tab lets you preview a diagnostic summary. Review it before sharing and keep raw chats, account files and private links out of public issues."
           }
         }
       ]
@@ -131,18 +156,33 @@
   .btn.ghost{background:none;border-color:var(--line);color:var(--ink)}
   .btn.ghost:hover{border-color:var(--amber);background:none}
   .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:48px}
-  .stat{background:var(--well);border:1px solid var(--line);padding:12px 14px}
+  .stat{background:var(--well);border:1px solid var(--line);padding:12px 14px;text-decoration:none}
+  .stat:hover,.stat:focus-visible{background:var(--raised);border-color:var(--amber)}
   .stat b{display:block;font-family:var(--mono);font-size:24px;font-weight:600;color:var(--amber);line-height:1.2}
   .stat span{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
   section{padding:56px 0;border-top:1px solid var(--line)}
-  h2{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);margin-bottom:8px}
+  .section-label,#guide-title{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);margin-bottom:8px}
   .h2sub{font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-.01em;margin-bottom:28px;max-width:28ch;text-wrap:balance}
+  h2.h2sub{max-width:42ch}
+  .overview{max-width:74ch;margin:-10px 0 26px;font-size:17px}
+  .reading{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:clamp(24px,5vw,68px);align-items:start}
+  .reading h3,.topics h3{font-size:20px;line-height:1.35;margin-bottom:12px}
+  .reading p+p,.topics p+p,.reading p+ol.steps{margin-top:14px}
+  .reading strong,.topics strong{color:var(--ink)}
+  .reading blockquote{margin:14px 0;padding:18px 22px;font-size:17px}
+  .reading,.topics{overflow-wrap:anywhere}
+  .topics{display:grid;gap:26px}
+  .topics article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px 36px;border-top:1px solid var(--line);padding-top:24px;scroll-margin-top:1rem}
+  .topics h3{margin:0}
+  .topics p{max-width:70ch}
+  .topics code,.reading code{padding:1px 4px;font-size:.86em}
+  .topics a,.reading a,.overview a,.tile a,.card p a{text-underline-offset:3px}
+  @media(max-width:820px){.reading,.topics article{grid-template-columns:minmax(0,1fr)}}
   h3{font-size:17px;font-weight:600;margin-bottom:6px}
   p{color:var(--dim)}
   .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
   .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:24px}
-  .tag{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);padding:1px 8px;margin-bottom:14px}
   #install .h2sub{max-width:none}
   .browser-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
   .browser-list a{display:flex;align-items:center;justify-content:center;gap:12px;padding:18px 6px;font-weight:600;color:var(--dim);text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:3px;scroll-margin-top:9rem}
@@ -173,8 +213,7 @@
   .note{font-size:14px;color:var(--muted);margin-top:14px}
   .tile{background:var(--raised);border:1px solid var(--line);padding:18px;min-height:150px}
   .tile svg{color:var(--amber);margin-bottom:10px}
-  .tile p{font-size:14px;color:var(--muted)}
-  .new{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--on-amber);background:var(--amber);padding:1px 6px;margin-left:8px;vertical-align:middle}
+  .tile p{font-size:15px;color:var(--dim)}
   ul.plain{list-style:none}
   ul.plain li{position:relative;padding:5px 0 5px 22px;color:var(--dim)}
   ul.plain li::before{content:"";position:absolute;left:0;top:14px;width:10px;height:2px;background:var(--amber)}
@@ -182,7 +221,7 @@
   details{border:1px solid var(--line);background:var(--panel);margin-bottom:8px}
   summary{cursor:pointer;padding:14px 18px;font-weight:600;list-style-position:inside}
   summary:hover{color:var(--amber)}
-  details p{padding:0 18px 16px;font-size:15px}
+  details p{padding:0 18px 16px;font-size:15px;overflow-wrap:anywhere}
   footer{border-top:1px solid var(--line);padding:32px 0 48px;font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--muted)}
   footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
   footer p{color:var(--muted);max-width:60ch}
@@ -268,7 +307,8 @@
     nav .wrap{gap:6px}.brand{font-size:14px}.brand span{margin:0 4px}
     .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
     header.hero{padding-top:34px}.hero .lede{font-size:17px}.eyebrow{font-size:10px;letter-spacing:.06em}
-    .stats{margin-top:28px}.stat b{font-size:16px}.hero .cta{gap:8px}
+    .stats{margin-top:28px}.stat{padding:12px 9px}.stat b{font-size:clamp(15px,4.3vw,17px)}.hero .cta{gap:8px}
+    .stat span{font-size:10px;letter-spacing:.045em}
     .hero .btn{padding:12px 14px;font-size:14px}.card{padding:18px}
     .h2sub{font-size:24px}.navlinks a{padding:10px 0}.hero h1{font-size:clamp(32px,8vw,42px)}
   }
@@ -298,7 +338,8 @@
     <div class="navlinks">
       <a href="#start">First export</a>
       <a href="#install">Install</a>
-      <a href="#exports">What you get</a>
+      <a href="#exports">What transfers</a>
+      <a href="#history">Chat history</a>
       <a href="#import">Import</a>
       <a href="#tools">Tools</a>
       <a href="#faq">FAQ</a>
@@ -312,8 +353,8 @@
     <div class="showcase">
       <div>
         <div class="eyebrow"><span class="led"></span>Migration Kit v3.0.2 · Open source · MIT</div>
-        <h1>Bring your ChatGPT context <em>to Claude.</em></h1>
-        <p class="lede">Save your chats, memories and instructions to your device. Review them offline, then choose what to share with Claude.</p>
+        <h1>Move from ChatGPT <em>to Claude.</em></h1>
+        <p class="lede">Export your ChatGPT history, memories and custom instructions for free. Search your chats offline, then choose what to share with Claude.</p>
         <div class="cta">
           <a class="btn" href="#start">New here? Start here <span aria-hidden="true">→</span></a>
           <a class="btn ghost" href="#install">Get the tool</a>
@@ -327,11 +368,11 @@
         <figcaption>Conversation viewer · Sample chats · Select to enlarge</figcaption>
       </figure>
     </div>
-    <div class="stats" aria-label="Key facts">
-      <div class="stat"><b>5 types</b><span>Choose your data</span></div>
-      <div class="stat"><b>Offline</b><span>Chat viewer</span></div>
-      <div class="stat"><b>MIT</b><span>Open source</span></div>
-      <div class="stat"><b>Free</b><span>No kit account</span></div>
+    <div class="stats" role="group" aria-label="Migration shortcuts">
+      <a class="stat" href="#memories"><b>Memories</b><span>Choose facts →</span></a>
+      <a class="stat" href="#history"><b>Chat history</b><span>Continue a chat →</span></a>
+      <a class="stat" href="#instructions"><b>Instructions</b><span>Keep your style →</span></a>
+      <a class="stat" href="#archive"><b>OpenAI ZIP</b><span>Use an export →</span></a>
     </div>
   </div>
 </header>
@@ -340,7 +381,7 @@
 
 <section id="walkthrough" aria-labelledby="guide-title">
   <div class="wrap">
-    <h2 id="guide-title">Your first export</h2>
+    <h2 id="guide-title">Your first ChatGPT export</h2>
     <ol class="route" aria-label="Six steps to move a memory to Claude">
       <li><a href="#start"><span>1</span>Browser</a></li>
       <li><a href="#install"><span>2</span>Set up</a></li>
@@ -362,7 +403,7 @@
         <a href="#install-safari"><img src="docs/img/browsers/safari.png" alt="" width="44" height="44">Safari <small>Code · Untested</small></a>
       </div>
       <details><summary>Can I try this without installing anything or running code?</summary>
-        <p>Yes. For a single preference, just type it yourself. For example, “I prefer metric units in recipes.” <a href="#share">Skip to the Claude step</a> and enter your sentence instead of pasting it. You can also follow <a href="https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude" target="_blank" rel="noopener noreferrer">Claude’s own instructions</a> to ask ChatGPT for a list.</p>
+        <p>Yes. For a single preference, just type it yourself. For example, “I prefer metric units in recipes.” <a href="#share">Skip to the Claude step</a> and enter your sentence instead of pasting it. To reuse several writing preferences, <a href="#no-code">try this prompt in ChatGPT</a>.</p>
       </details>
       <div class="move"><span>Not sure which one?</span><a class="btn" id="use-browser" href="#install">Show setup →</a></div>
     </div>
@@ -553,75 +594,140 @@
 
 <section id="exports">
   <div class="wrap">
-    <h2>What you get</h2>
-    <p class="h2sub">Choose what to save.</p>
+    <p class="section-label">What transfers</p>
+    <h2 class="h2sub">What can you move from ChatGPT to Claude?</h2>
+    <p class="overview">You can import saved memories, reuse custom instructions and bring selected messages into a new Claude chat. Your old conversations stay in a searchable archive on your computer. GPT2Claude doesn’t recreate your ChatGPT sidebar in Claude.</p>
     <div class="grid3">
       <div class="tile"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
-        <h3>Memories</h3><p>Saved memories with dates where available. Review older entries before importing.</p></div>
+        <h3>Saved memories</h3><p>See the facts and preferences ChatGPT saved, with dates when available. Check older entries for details that have changed, like a former job or a finished project.</p></div>
       <div class="tile"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>
-        <h3>Conversations</h3><p>Scan available chats, including archived, shared and project conversations. Filter by title or model.</p></div>
+        <h3>Conversation history</h3><p>Filter by title or model before downloading. The scan also looks for archived, shared and project chats that your account can still access.</p></div>
       <div class="tile"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-        <h3>Instructions</h3><p>Your custom instructions and scheduled tasks, ready to paste into Claude.</p></div>
+        <h3>Custom instructions</h3><p>Recover your preferred tone, formatting and working rules. The export can include scheduled tasks. You’ll need to set up any reminders you still want separately.</p></div>
       <div class="tile"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h6l2 2h10v11H3z"/></svg>
-        <h3>Library files<span class="new">NEW</span></h3><p>The files in your ChatGPT Library as zip files. Choose by type, size, date or name.</p></div>
+        <h3>Library files</h3><p>Find a spreadsheet, PDF or draft by name, file type, size or date. Download the selected files in ZIP archives and extract the ones your project needs.</p></div>
       <div class="tile"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>
-        <h3>Generated images<span class="new">NEW</span></h3><p>The images ChatGPT made for you, with their prompts.</p></div>
+        <h3>Generated images</h3><p>Save images from ChatGPT with their available prompts. Keep both when you want to explain how you arrived at a particular design.</p></div>
       <div class="tile"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v12a4 4 0 004 4h8M6 9a4 4 0 004 4h8"/><circle cx="6" cy="3" r="1"/></svg>
-        <h3>The parts other exports drop<span class="new">NEW</span></h3><p>Available reply versions, reasoning summaries, attachment references and source links.</p></div>
+        <h3>Reply versions and sources</h3><p>Compare alternative replies in the viewer and follow available source links. A reference to an attachment in a chat may only contain its name. Save the file separately if you need it.</p></div>
     </div>
     <p class="note">Check counts and warnings before relying on an export. Unavailable chats or fields can leave gaps.</p>
   </div>
 </section>
 
-<section id="privacy">
+<section id="history">
   <div class="wrap">
-    <h2>How it works</h2>
-    <p class="h2sub">Your browser prepares the export.</p>
-    <div class="grid2">
-      <ul class="plain">
-        <li>It reads your data from chatgpt.com with your own login, the same way the ChatGPT page does.</li>
-        <li>Files are saved by your browser's normal download, straight to your computer.</li>
-        <li>The kit has no upload service. Files and images may be downloaded from provider storage URLs.</li>
-      </ul>
-      <ul class="plain">
-        <li>The kit retries missing and suspicious chat records individually. Check any warnings.</li>
-        <li>After checking Downloads, select “I saved the file”. Later exports can skip unchanged chats.</li>
-        <li>The code is open. Read it on <a href="https://github.com/siamsnus/GPT2Claude-Migration-Kit" rel="noopener">GitHub</a> before you run it.</li>
-      </ul>
+    <p class="section-label">Chat history</p>
+    <h2 class="h2sub">How to continue a ChatGPT conversation in Claude</h2>
+    <div class="reading">
+      <div>
+        <h3>Find the last decision you made</h3>
+        <p>Imagine you planned Saturday in Kyoto with ChatGPT and want Claude to help with Sunday. Give Claude the route you picked, the places still on your list and the time you need to leave.</p>
+        <ol class="steps">
+          <li><a href="#install">Open the export panel</a> on ChatGPT and choose <strong>Conversations</strong>. Search the title for “Kyoto”, check the selected count and click <strong>Download</strong>.</li>
+          <li>Open <code>chatgpt_all_conversations.json</code> in the <a href="viewer">ChatGPT export viewer</a>. Search for a detail you remember, such as “bookshops”, to find the right exchange.</li>
+          <li>Copy the useful messages or write a short recap. Remove any private details, then start a <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">new Claude chat</a> with your next question.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Example of what to send Claude</h3>
+        <blockquote>We’re spending two days in Kyoto. Saturday is set. We’ll visit the bookshops on Teramachi, walk along the Kamo River and have dinner in Gion. On Sunday we want to visit Nanzen-ji and walk part of the Philosopher’s Path. We need to be at Kyoto Station by noon. What time should we start, and what should we skip if we’re running late?</blockquote>
+        <p>The station deadline gives Claude a specific problem to solve. For your own project, include what you’ve decided, what could change and what you want help with next.</p>
+      </div>
     </div>
   </div>
 </section>
 
 <section id="import">
   <div class="wrap">
-    <h2>Import to Claude</h2>
-    <p class="h2sub">Decide what Claude should know.</p>
-    <div class="grid3">
-      <div class="card"><span class="tag">1 · Memories</span>
-      <p>Review your memories in the <a href="viewer">viewer</a> and leave out sensitive or outdated facts. Follow the <a href="#share">step-by-step import instructions</a> and check what Claude saved.</p></div>
-      <div class="card"><span class="tag">2 · Instructions</span>
-        <p>Copy the preferences you still use into Claude’s personal preferences or a project’s instructions.</p></div>
-      <div class="card"><span class="tag">3 · Chats</span>
-        <p>Open your archive in the <a href="viewer">viewer</a>. Share selected excerpts with Claude and ask for a summary of the decisions that matter.</p></div>
+    <p class="section-label">Personalization</p>
+    <h2 class="h2sub">How to transfer ChatGPT memories and custom instructions to Claude</h2>
+    <div class="topics">
+      <article id="memories">
+        <h3>Import saved memories</h3>
+        <div>
+          <p>Open <code>chatgpt_memories.md</code> in the <a href="viewer">viewer</a>. Pick a fact you’d like Claude to remember across chats, such as “I teach science to students aged 11 to 13.” Leave out names and details about individual students.</p>
+          <p>In Claude, go to <strong>Settings → Your Claude</strong> and choose <strong>Import</strong> in the memory section. Paste the selected text, click <strong>Add to memory</strong> and <a href="#check">check the saved entry</a>. If your menu looks different, follow <a href="https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude">Claude’s memory import guide</a>.</p>
+        </div>
+      </article>
+      <article id="instructions">
+        <h3>Set your usual writing style</h3>
+        <div>
+          <p>Open <code>chatgpt_instructions.json</code> in the viewer. Copy the rules you want Claude to follow in every conversation into <strong>Settings → Your Claude → Instructions</strong>. You can leave out the file’s brackets and field names.</p>
+          <p>For example, try “Use British English. Define each new science term in one short sentence before giving an example.” <a href="https://support.claude.com/en/articles/10185728-use-claude-s-personalization-features">See how Claude uses instructions</a>.</p>
+        </div>
+      </article>
+      <article id="no-code">
+        <h3>Try a prompt without installing anything</h3>
+        <div>
+          <p>If you only want to keep your writing preferences, ask ChatGPT for a short list. Try this prompt in a chat where you’ve worked on a draft.</p>
+          <blockquote>Which writing rules did I explicitly ask you to follow in this conversation? Give me one rule per line. Leave out names, examples and anything you inferred.</blockquote>
+          <p>Read the list before you reuse it. A summary can miss details. Keep the original conversation if the exact wording matters.</p>
+        </div>
+      </article>
+      <article id="projects">
+        <h3>Keep project rules together</h3>
+        <div>
+          <p>A rule like “Each lesson must fit into 40 minutes” might only apply to one course. Put it in that <a href="https://support.claude.com/en/articles/9519177-how-can-i-create-and-manage-projects">Claude project’s instructions</a>. Add the current syllabus and a short list of decisions from your old chats so future conversations in the project have the right background.</p>
+        </div>
+      </article>
     </div>
-    <p class="note">Sharing a file gives Claude context. It cannot recreate your chat list or guarantee lasting recall. Keep your original files.</p>
+  </div>
+</section>
+
+<section id="archive">
+  <div class="wrap">
+    <p class="section-label">OpenAI data export</p>
+    <h2 class="h2sub">How to open a ChatGPT export ZIP</h2>
+    <div class="reading">
+      <div>
+        <h3>Already have your download?</h3>
+        <p>You can skip the extension and script. Extract the ZIP on your computer. On Windows, right-click it and choose <strong>Extract All</strong>. On a Mac, double-click the ZIP.</p>
+        <p>Open the <a href="viewer">conversation viewer</a> and click <strong>Choose files</strong>. Look for <code>conversations.json</code> or numbered files like <code>conversations-001.json</code> in the extracted folder. You can select several compatible files together.</p>
+        <p>If your ZIP includes <code>index.html</code>, you can also open that file in a browser to use OpenAI’s own viewer.</p>
+      </div>
+      <div>
+        <h3>Need to request a copy first?</h3>
+        <p>In a personal ChatGPT account, open your profile menu and go to <strong>Settings → Data controls</strong>. Find <strong>Export data</strong> and confirm your request. Follow <a href="https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data">OpenAI’s download instructions</a> to get the archive.</p>
+        <p>If you only want a few chats, the <a href="#history">filtered export</a> lets you choose conversations by title or model before you download them.</p>
+      </div>
+    </div>
   </div>
 </section>
 
 <section id="tools">
   <div class="wrap">
-    <h2>Tools</h2>
-    <p class="h2sub">Look before you import.</p>
+    <p class="section-label">Free tools</p>
+    <h2 class="h2sub">Read your chat history and review memories</h2>
     <div class="grid2">
       <div class="card">
-        <h3>Conversation viewer</h3>
-        <p>Drop your export in and read it like a chat app: search, model filter, other versions of a reply side by side, reasoning, attachments and sources. Works offline.</p>
-        <div class="cta"><a class="btn ghost" href="viewer">Open viewer</a></div>
+        <h3>ChatGPT export viewer</h3>
+        <p>Search inside messages when you’ve forgotten a chat’s title. Filter by model or compare two versions of an answer. Choose <strong>Save for offline use</strong> to keep the viewer alongside your archive.</p>
+        <div class="cta"><a class="btn ghost" href="viewer">Open conversation viewer</a></div>
       </div>
       <div class="card">
         <h3>Persona editor</h3>
-        <p>Inspect memory changes in an official OpenAI export.</p>
-        <div class="cta"><a class="btn ghost" href="https://gpt2claude.com/persona">Open persona editor</a></div>
+        <p>Use conversation files from an official OpenAI export to review recorded changes to ChatGPT’s memories. Choose the details that still apply and turn them into a short personal introduction for Claude.</p>
+        <div class="cta"><a class="btn ghost" href="https://gpt2claude.com/persona">Review memory changes</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap">
+    <p class="section-label">Privacy and storage</p>
+    <h2 class="h2sub">Where does your ChatGPT data go?</h2>
+    <div class="reading">
+      <div>
+        <h3>When you export</h3>
+        <p>The extension and console script use your signed-in ChatGPT tab to read the data you select. Your browser downloads the files to your computer. Images and documents may come from the provider’s file storage. GPT2Claude has no upload server for your chats.</p>
+        <p>Firefox stores settings and export history in the extension. The script uses local storage on chatgpt.com, where other scripts on that site can read it. You can clear that history in the panel’s <strong>Settings</strong>.</p>
+      </div>
+      <div>
+        <h3>When you share</h3>
+        <p>Opening a file in the viewer keeps its contents on your device. Pasting an excerpt into Claude or uploading a document shares it with Anthropic. Check for passwords, client names and private links before you send anything.</p>
+        <p>You can <a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit">inspect the open-source code on GitHub</a> or <a href="#archive">use OpenAI’s export</a> without running a script.</p>
       </div>
     </div>
   </div>
@@ -629,18 +735,16 @@
 
 <section id="new">
   <div class="wrap">
-    <h2>New in 3.0.2</h2>
-    <p class="h2sub">Know what made it into your export.</p>
+    <p class="section-label">New in 3.0.2</p>
+    <h2 class="h2sub">Check for missing or duplicate conversations</h2>
     <div class="grid2">
       <ul class="plain">
-        <li>The scan checks beyond short pages and flags repeated lists.</li>
-        <li>Empty or unverified chats stay eligible for another export.</li>
-        <li>You control when saved chats enter local history.</li>
+        <li>Compare the number of selected chats with the download summary. Read any warnings before you rely on the archive.</li>
+        <li>Open the download and check a recent chat and an older one. Only then click “I saved the file” in the export panel.</li>
       </ul>
       <ul class="plain">
-        <li>Load multiple archives together and keep the latest readable version of each chat.</li>
-        <li>Preview a summary of counts, timings and request statuses before sharing it.</li>
-        <li>Account details are excluded from conversation files.</li>
+        <li>Run the export again to retry empty or unverified conversations. If ChatGPT asks you to slow down, wait before retrying.</li>
+        <li>Open several archives together in the viewer. When chat IDs match, it keeps the newest readable version in view.</li>
       </ul>
     </div>
     <p class="note">Full list in the <a href="https://github.com/siamsnus/GPT2Claude-Migration-Kit/blob/main/CHANGELOG.md" rel="noopener">changelog</a>.</p>
@@ -649,15 +753,18 @@
 
 <section id="faq">
   <div class="wrap">
-    <h2>FAQ</h2>
-    <p class="h2sub">Common questions.</p>
-    <details><summary>Where does my data go?</summary><p>The kit reads from ChatGPT in your browser and saves files locally. It has no export upload service. Anything you share with Claude or post on GitHub leaves your device.</p></details>
-    <details><summary>Can I use the viewer without installing anything?</summary><p>Yes. Open the viewer and choose your downloaded conversations or memories file. Use “Save for offline use” to keep a copy of the viewer on your computer.</p></details>
-    <details><summary>What if the download stops?</summary><p>Check your browser’s downloads. Select Download again if needed. Confirm saving only after checking the file. If you closed the tab, rerun the export.</p></details>
-    <details><summary>Why did a chat appear twice?</summary><p>Chats without reliable revision or account information are included again. New messages and changed export options also make a chat eligible.</p></details>
-    <details><summary>How can I report an issue?</summary><p>Describe the problem without sharing your chats. The Debug tab previews a summary for troubleshooting. Review it before sharing. Keep raw chats and account files private.</p></details>
-    <details><summary>How does this differ from the official export?</summary><p>The kit offers filters and a local viewer. It relies on undocumented interfaces that may change. Check the applicable terms before using it.</p></details>
-    <p class="note">Review <a href="https://openai.com/policies/row-terms-of-use/">OpenAI’s terms</a> and the <a href="https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data">official export option</a>. This independent project is unaffiliated with OpenAI and Anthropic.</p>
+    <p class="section-label">FAQ</p>
+    <h2 class="h2sub">Questions about moving from ChatGPT to Claude</h2>
+    <details><summary>Can I import my entire ChatGPT history into Claude?</summary><p>GPT2Claude doesn’t turn old conversations into separate Claude chats. Keep your history in the viewer, then copy the messages you want to build on into a new conversation. Claude’s memory import is for facts and preferences.</p></details>
+    <details><summary>Can I switch to Claude without a browser extension?</summary><p>Yes. To move one preference, type it into Claude’s memory import box. To read old chats, extract an official OpenAI export and open its conversation JSON files in the viewer. Neither option requires the extension or console script.</p></details>
+    <details><summary>Is GPT2Claude free?</summary><p>Yes. The migration kit and offline viewer are free and open source under the MIT license. You don’t need a GPT2Claude account or an API key. Your ChatGPT and Claude accounts have their own features and limits.</p></details>
+    <details><summary>Can I export just one ChatGPT conversation?</summary><p>Yes. Choose Conversations in the export panel, filter by a distinctive word in the title, and check that the download button shows one chat. If several titles match, narrow the search or copy the relevant exchange by hand.</p></details>
+    <details><summary>Which file should I open in the ChatGPT export viewer?</summary><p>For chats from the kit, choose chatgpt_all_conversations.json. For saved memories, choose chatgpt_memories.md. For custom instructions, choose chatgpt_instructions.json. If you have a ZIP, extract it before selecting files.</p></details>
+    <details><summary>Why are my archived chats missing?</summary><p>Check the account you’re signed in to. In the export panel, open Settings and turn on “Include archived conversations” before scanning again. Check the warnings when the scan ends. The kit can’t recover deleted conversations.</p></details>
+    <details><summary>Why does my second export have fewer chats?</summary><p>If you confirmed saving a previous download, the kit can skip unchanged chats. To make a fresh copy of everything available, turn off “Skip unchanged chats after I confirm saving” in Settings, clear any filters and run the export again.</p></details>
+    <details><summary>What should I do if a download stops?</summary><p>Look in your browser’s Downloads list first. If a conversation file failed, use Download again while the panel is open. If you already closed ChatGPT, reopen it and repeat the export. Confirm saving only after you have checked the file.</p></details>
+    <details><summary>How can I report an export problem without sharing my chats?</summary><p>Include the kit version, your browser and the steps that led to the problem. Use invented examples. The Debug tab lets you preview a diagnostic summary. Review it before sharing and keep raw chats, account files and private links out of public issues.</p></details>
+    <p class="note"><a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/issues">Report a problem on GitHub</a>. The kit relies on undocumented ChatGPT interfaces that may change. Review <a href="https://openai.com/policies/row-terms-of-use/">OpenAI’s terms</a> before using it.</p>
   </div>
 </section>
 
