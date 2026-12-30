@@ -63,7 +63,7 @@
           "name": "Can I use the viewer without installing anything?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Open the viewer and choose a compatible JSON archive or memories file. Download the viewer HTML for offline use."
+            "text": "Yes. Open the viewer and choose your downloaded conversations or memories file. Use “Save for offline use” to keep a copy of the viewer on your computer."
           }
         },
         {
@@ -197,7 +197,65 @@
   .preview figcaption{margin-top:12px;color:var(--muted);font:12px/1.45 var(--mono)}
   .hero .lede{max-width:41ch}
   .hero h1{font-size:clamp(36px,4.5vw,56px)}
-  .hero .cta{margin-top:26px}
+  .hero .cta{margin-top:26px;align-items:center;gap:12px 16px}
+  .hero .viewer-link{color:var(--dim);font-size:15px;text-underline-offset:4px}
+  .hero .viewer-link:hover{color:var(--amber)}
+  #walkthrough{scroll-margin-top:4px}
+  .route{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-bottom:28px}
+  .route a{display:flex;align-items:center;gap:10px;padding:13px 8px;border-bottom:2px solid var(--line);font-weight:600;font-size:15px;color:var(--dim);text-decoration:none}
+  .route span{display:inline-grid;place-items:center;width:26px;height:26px;border:1px solid var(--line);border-radius:50%;font:13px var(--mono)}
+  .route a[aria-current],.route a:hover{color:var(--amber);border-color:var(--amber);background:var(--raised)}
+  .route a[aria-current] span{background:var(--amber);color:var(--on-amber)}
+  .lesson{scroll-margin-top:24px;overflow-wrap:anywhere}
+  .lesson:not([hidden])+.lesson{margin-top:44px}
+  .lesson[hidden]{display:none}
+  .lesson .h2sub{max-width:none;margin-bottom:16px}
+  .lesson .h2sub:focus{outline:none}
+  .lesson p{max-width:70ch}
+  .lesson strong{color:var(--ink)}
+  .lesson details{margin:20px 0 0;background:var(--well)}
+  .lesson details p+p{padding-top:0}
+  .lesson a:not(.btn){text-underline-offset:3px}
+  .lesson-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,68px);align-items:center}
+  .lesson-body ol.steps{margin-top:20px}
+  .example{margin:0;max-width:100%}
+  .example a{display:block}
+  .example img{display:block;height:auto;width:100%;border:1px solid var(--line);border-radius:5px}
+  .example figcaption{margin-top:10px;font-size:14px;color:var(--muted);line-height:1.45}
+  .example.well{padding:clamp(12px,2.6vw,30px);border:1px solid var(--line);background:repeating-linear-gradient(-45deg,#14130f,#14130f 1px,#0e0e0e 1px,#0e0e0e 9px);border-radius:5px}
+  .example.well figcaption{color:var(--dim)}
+  #install .example{max-width:300px;margin:20px auto 0}
+  #install .example figcaption{text-align:center}
+  .move{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:28px;border-top:1px solid var(--line);padding-top:20px}
+  .move .btn{text-align:center}
+  .move .prev{color:var(--dim);flex-shrink:0}
+  .move .prev:hover{color:var(--amber)}
+  #start .move{justify-content:flex-end;gap:20px}
+  .pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:24px}
+  .pick a{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:4px;text-decoration:none;font-weight:600;color:var(--ink);padding:20px 5px}
+  .pick small{color:var(--dim);font-weight:400}
+  .pick a:first-child small{color:var(--ok)}
+  .pick a:hover,.pick a:focus-visible{border-color:var(--amber);background:var(--raised)}
+  .pick img{margin-bottom:4px}
+  #walkthrough .lesson details summary{font-size:15px}
+  @media(max-width:840px){
+    .lesson-body{grid-template-columns:minmax(0,1fr)}
+    .lesson-body figure{width:100%;max-width:520px;justify-self:center}
+    .route{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:22px}
+    .route a{padding:10px 6px;gap:6px;font-size:14px}
+    .pick{gap:6px}
+  }
+  @media(max-width:570px){
+    .pick{grid-template-columns:1fr 1fr}
+    .pick a{padding:12px 4px;gap:2px;font-size:15px}
+    .pick a:first-child{grid-column:1/-1;flex-direction:row;gap:10px}
+    .pick img{height:32px;width:32px;margin:0}
+    .route a{font-size:clamp(11px,3.4vw,14px);padding:10px 2px;gap:4px}
+    .route span{width:20px;height:20px;font-size:11px;flex-shrink:0}
+    .move .btn{padding:10px 12px;font-size:14px}
+    .move .prev{font-size:14px}
+    .move{margin-top:20px;padding-top:16px}
+  }
   .card,.tile,.stat{min-width:0;overflow-wrap:anywhere}
   .btn{max-width:100%}
   .stat b{font-size:20px}
@@ -238,6 +296,7 @@
   <div class="wrap">
     <a class="brand" href="./">GPT<span>&gt;&gt;</span>CLAUDE</a>
     <div class="navlinks">
+      <a href="#start">First export</a>
       <a href="#install">Install</a>
       <a href="#exports">What you get</a>
       <a href="#import">Import</a>
@@ -256,8 +315,9 @@
         <h1>Bring your ChatGPT context <em>to Claude.</em></h1>
         <p class="lede">Save your chats, memories and instructions to your device. Review them offline, then choose what to share with Claude.</p>
         <div class="cta">
-          <a class="btn" href="#install">Get the tool</a>
-          <a class="btn ghost" href="viewer">Open viewer</a>
+          <a class="btn" href="#start">New here? Start here <span aria-hidden="true">→</span></a>
+          <a class="btn ghost" href="#install">Get the tool</a>
+          <a class="viewer-link" href="viewer">Open viewer</a>
         </div>
       </div>
       <figure class="preview">
@@ -278,10 +338,37 @@
 
 <main>
 
-<section id="install">
+<section id="walkthrough" aria-labelledby="guide-title">
   <div class="wrap">
-    <h2>Install</h2>
-    <p class="h2sub" id="browser-heading">Choose your desktop browser.</p>
+    <h2 id="guide-title">Your first export</h2>
+    <ol class="route" aria-label="Six steps to move a memory to Claude">
+      <li><a href="#start"><span>1</span>Browser</a></li>
+      <li><a href="#install"><span>2</span>Set up</a></li>
+      <li><a href="#save"><span>3</span>Export</a></li>
+      <li><a href="#find"><span>4</span>Find file</a></li>
+      <li><a href="#share"><span>5</span>Import</a></li>
+      <li><a href="#check"><span>6</span>Check</a></li>
+    </ol>
+
+    <div class="lesson" id="start">
+      <h3 class="h2sub" tabindex="-1">Which browser do you use?</h3>
+      <p>You’ll save a copy of your ChatGPT memories, then choose one thing to share with Claude. A memory is a fact or preference ChatGPT has saved about you.</p>
+      <p class="note">Use a computer for this. Pick the app you use to open ChatGPT. If you have Firefox, it’s the easiest option because you won’t need to run any code yourself.</p>
+      <div class="pick">
+        <a href="#install-firefox"><img src="docs/img/browsers/firefox.png" alt="" width="44" height="44">Firefox <small>No code</small></a>
+        <a href="#install-chrome"><img src="docs/img/browsers/chrome.png" alt="" width="44" height="44">Chrome <small>Uses code</small></a>
+        <a href="#install-edge"><img src="docs/img/browsers/edge.png" alt="" width="44" height="44">Edge <small>Uses code</small></a>
+        <a href="#install-brave"><img src="docs/img/browsers/brave.png" alt="" width="44" height="44">Brave <small>Uses code</small></a>
+        <a href="#install-safari"><img src="docs/img/browsers/safari.png" alt="" width="44" height="44">Safari <small>Code · Untested</small></a>
+      </div>
+      <details><summary>Can I try this without installing anything or running code?</summary>
+        <p>Yes. For a single preference, just type it yourself. For example, “I prefer metric units in recipes.” <a href="#share">Skip to the Claude step</a> and enter your sentence instead of pasting it. You can also follow <a href="https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude" target="_blank" rel="noopener noreferrer">Claude’s own instructions</a> to ask ChatGPT for a list.</p>
+      </details>
+      <div class="move"><span>Not sure which one?</span><a class="btn" id="use-browser" href="#install">Show setup →</a></div>
+    </div>
+
+    <div class="lesson" id="install">
+    <h3 class="h2sub" id="browser-heading" tabindex="-1">Open the export panel on your computer.</h3>
     <div class="browser-list" aria-labelledby="browser-heading">
       <a id="install-firefox" href="#steps-firefox"><img src="docs/img/browsers/firefox.png" alt="" width="32" height="32">Firefox</a>
       <a id="install-chrome" href="#steps-chrome"><img src="docs/img/browsers/chrome.png" alt="" width="32" height="32">Chrome</a>
@@ -294,7 +381,7 @@
         <div id="firefox-option">
           <span class="eyebrow"><span class="led"></span>Signed extension · v3.0.2</span>
           <h3>Firefox extension</h3>
-          <p>Open the export panel from your toolbar whenever you need it. Requires Firefox 140 or later on desktop.</p>
+          <p>An extension adds a button to your browser. You’ll need Firefox 140 or newer on a computer. Check the permissions before you add it.</p>
           <div class="cta">
             <a id="firefox-download" class="btn" href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi">Download for Firefox</a>
             <a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2" target="_blank" rel="noopener noreferrer">Release notes and checksums</a>
@@ -303,12 +390,17 @@
         <div id="script-option">
           <span class="eyebrow">Console script · v3.0.2</span>
           <h3>Run in your ChatGPT tab</h3>
-          <p>This script opens the export panel without installing an extension. It can read your chats. Review it before you run it.</p>
+          <p>A script is code. The Console is a browser tool that runs it on the page you have open. This script can read your chats. Only run it if you understand and trust the code.</p>
+          <p class="note">Prefer to skip the code? <a href="#install-firefox">Use Firefox</a> or <a href="#share">type a preference into Claude</a>.</p>
           <div class="cta">
             <button hidden class="btn" id="copy-script" type="button"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>Copy script</button>
             <a id="script-source" href="gpt2claude-console.js?v=3.0.2" target="_blank" rel="noopener noreferrer">Read the script</a>
           </div>
           <p id="copy-status" role="status" aria-live="polite"></p>
+          <figure class="example">
+            <a href="docs/img/start/panel.png" target="_blank" rel="noopener"><img src="docs/img/start/panel.png" loading="lazy" width="804" height="364" alt="GPT2Claude panel with the Export tab highlighted"></a>
+            <figcaption>Look for this panel on the right of ChatGPT.</figcaption>
+          </figure>
         </div>
       </div>
       <div class="guides">
@@ -316,9 +408,13 @@
           <h3>Set up Firefox</h3>
           <ol class="steps">
             <li>Select <strong>Download for Firefox</strong> and follow the installation prompt.</li>
-            <li>If Firefox saves the XPI file, open <strong>Add-ons and themes</strong>. Select the gear icon, then <strong>Install Add-on From File</strong> and choose the XPI.</li>
-            <li>Sign in to <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>. Select GPT2Claude in the Extensions menu and choose <strong>Open export panel</strong>.</li>
+            <li>If you get a file ending in <strong>.xpi</strong>, that’s the Firefox installer. Open the Firefox menu, then <strong>Add-ons and themes</strong>. Click the gear, choose <strong>Install Add-on From File</strong> and pick that file from Downloads.</li>
+            <li>Sign in to <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>. Click the puzzle piece in the Firefox toolbar, then <strong>GPT2Claude</strong> and <strong>Open export panel</strong>.</li>
           </ol>
+          <figure class="example">
+            <a href="docs/img/start/firefox.png" target="_blank" rel="noopener"><img src="docs/img/start/firefox.png" loading="lazy" width="680" height="568" alt="Firefox extension menu with Open export panel outlined in yellow"></a>
+            <figcaption>Look for “Connected” above the button.</figcaption>
+          </figure>
         </article>
         <article id="steps-chrome">
           <h3>Export in Chrome</h3>
@@ -356,6 +452,102 @@
       </div>
     </div>
     <p class="browser-note" id="console-safety">If your browser warns about pasting code, stop. You can always <a href="https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data" target="_blank" rel="noopener noreferrer">request an official ChatGPT export</a>.</p>
+    <details><summary>I can’t see the panel in ChatGPT</summary>
+      <p>Make sure you’re signed in at chatgpt.com on a computer. In Firefox, reload the ChatGPT page after installing the extension, then open it from the puzzle piece again. If you’re using another browser and you’re unsure about the code, <a href="#start">go back to the no-code options</a>.</p>
+    </details>
+    <div class="move"><a class="prev" href="#start">← Back</a><a class="btn" href="#save">Choose what to save →</a></div>
+    </div>
+
+    <div class="lesson" id="save">
+      <div class="lesson-body">
+        <div>
+          <h3 class="h2sub" tabindex="-1">Start with your memories.</h3>
+          <p>Export means saving a copy on your computer. Your original chats stay in ChatGPT.</p>
+          <ol class="steps">
+            <li>Switch to the tab with ChatGPT. In the GPT2Claude panel, click <strong>Export</strong> at the top.</li>
+            <li>Click <strong>Memories</strong> once. This saves all available memories in one file. You’ll choose which ones to share later.</li>
+            <li>If your browser asks where to save the file, choose <strong>Downloads</strong>. Wait for the download to finish.</li>
+          </ol>
+          <details><summary>The panel says zero memories</summary>
+            <p>Check that you’re signed in to the right ChatGPT account. You can have chats without any saved memories. If the file is empty, <a href="#share">type a preference yourself</a>.</p>
+          </details>
+          <details><summary>I want to save my conversations too</summary>
+            <p>Choose <strong>Conversations</strong>. Wait for the list, narrow it down by title if you like, then click <strong>Download</strong>. Check the file in Downloads before clicking <strong>I saved the file</strong>.</p>
+            <p>The file ends in <strong>.json</strong>. JSON keeps messages in order so the <a href="viewer" target="_blank" rel="noopener">viewer</a> can display them as chats. Copy a useful passage into a new Claude chat. This won’t recreate your ChatGPT chat list.</p>
+          </details>
+        </div>
+        <figure class="example well">
+          <a href="docs/img/start/export.png" target="_blank" rel="noopener"><img src="docs/img/start/export.png" width="804" height="610" loading="lazy" alt="The Memories button is at the top left, next to Conversations"></a>
+          <figcaption>Click the outlined button in ChatGPT. Select this picture to enlarge it.</figcaption>
+        </figure>
+      </div>
+      <div class="move"><a class="prev" href="#install">← Back</a><a class="btn" href="#find">Find my file →</a></div>
+    </div>
+
+    <div class="lesson" id="find">
+      <div class="lesson-body">
+        <div>
+          <h3 class="h2sub" tabindex="-1">Find the file in Downloads.</h3>
+          <p>Look for <strong>chatgpt_memories.md</strong>. The letters “md” mean Markdown, a plain text file. Some computers hide the ending.</p>
+          <ol class="steps">
+            <li><a href="viewer" target="_blank" rel="noopener">Open the viewer in a new tab</a> and click <strong>Choose files</strong>.</li>
+            <li>Click <strong>Downloads</strong> on the left. Pick the newest <strong>chatgpt_memories</strong> file and click <strong>Open</strong>.</li>
+            <li>You should see your memories listed. The viewer reads them on your computer. Nothing has been sent to Claude.</li>
+          </ol>
+          <details><summary>I can’t find the file</summary>
+            <p>Open your browser’s Downloads list. Look for <strong>chatgpt_memories</strong> and click its folder icon to see where it was saved. If you see a failed download, return to the panel and choose Memories again.</p>
+          </details>
+        </div>
+        <figure class="example well">
+          <a href="docs/img/start/files.png" target="_blank" rel="noopener"><img src="docs/img/start/files.png" width="1120" height="918" loading="lazy" alt="The viewer’s Choose files button below the three file types"></a>
+          <figcaption>The viewer can also open conversations and instructions.</figcaption>
+        </figure>
+      </div>
+      <div class="move"><a class="prev" href="#save">← Back</a><a class="btn" href="#share">Choose what to share →</a></div>
+    </div>
+
+    <div class="lesson" id="share">
+      <div class="lesson-body">
+        <div>
+          <h3 class="h2sub" tabindex="-1">Give Claude one preference.</h3>
+          <p>Import means adding information to Claude. Only share details you’re comfortable sending. Leave out passwords, sensitive information and anything out of date.</p>
+          <ol class="steps">
+            <li>In the viewer, drag across one sentence to select it. Right-click and choose <strong>Copy</strong>. Skip this if you’d like to type your own sentence.</li>
+            <li>Sign in to <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a>. Open <strong>Settings → Your Claude</strong>. Find the memory section and click <strong>Import</strong>.</li>
+            <li>Right-click inside the text box and choose <strong>Paste</strong>, or type your preference. Read it once more, then click <strong>Add to memory</strong>.</li>
+          </ol>
+          <details><summary>I don’t see Import</summary>
+            <p>Look under <strong>Settings → Memory</strong> or <strong>Settings → Capabilities</strong>. If your account doesn’t offer import, paste the sentence into a new Claude chat to use it in that conversation. See <a href="https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude" target="_blank" rel="noopener noreferrer">Claude’s memory guide</a> for other layouts.</p>
+          </details>
+        </div>
+        <figure class="example well">
+          <a href="docs/img/start/review.png" target="_blank" rel="noopener"><img src="docs/img/start/review.png" width="998" height="556" loading="lazy" alt="Sample memories in the viewer. Only the sentence about metric units is outlined."></a>
+          <figcaption>Example from the viewer. You can share the recipe preference and keep the trip private.</figcaption>
+        </figure>
+      </div>
+      <div class="move"><a class="prev" href="#find">← Back</a><a class="btn" href="#check">Check what Claude saved →</a></div>
+    </div>
+
+    <div class="lesson" id="check">
+      <div class="lesson-body">
+        <div>
+          <h3 class="h2sub" tabindex="-1">Check what Claude remembered.</h3>
+          <ol class="steps">
+            <li>In Claude, go back to <strong>Settings → Your Claude</strong>. Next to Claude’s memory, choose <strong>Open</strong> or <strong>Manage</strong>.</li>
+            <li>Compare the saved entry with the sentence you chose. Claude may reword it. Check that the meaning is right.</li>
+            <li>If it’s right, you’re done. Keep your original file somewhere private. To add more, <a href="#share">repeat the import</a> with other sentences you’ve reviewed.</li>
+          </ol>
+          <details><summary>My entry is missing or incorrect</summary>
+            <p>Memory updates can take time. On an older layout, check <strong>Settings → Memory</strong> or <strong>Capabilities → View and manage memory</strong>. Correct an inaccurate entry there. If the preference is still missing, add it manually or tell Claude directly in your next chat.</p>
+          </details>
+        </div>
+        <figure class="example well">
+          <a href="docs/img/start/check.png" target="_blank" rel="noopener"><img src="docs/img/start/check.png" width="998" height="380" loading="lazy" alt="Searching for metric in the original viewer file finds the sample recipe preference"></a>
+          <figcaption>To find the original wording, type a keyword in the viewer’s search box. Compare it with Claude’s entry.</figcaption>
+        </figure>
+      </div>
+      <div class="move"><a class="prev" href="#share">← Back</a><a class="btn" href="#exports">Explore other exports →</a></div>
+    </div>
   </div>
 </section>
 
@@ -406,7 +598,7 @@
     <p class="h2sub">Decide what Claude should know.</p>
     <div class="grid3">
       <div class="card"><span class="tag">1 · Memories</span>
-        <p>Review <code>chatgpt_memories.md</code> and remove sensitive or outdated facts. Follow <a href="https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude">Claude’s memory import guide</a> and check what it saved.</p></div>
+      <p>Review your memories in the <a href="viewer">viewer</a> and leave out sensitive or outdated facts. Follow the <a href="#share">step-by-step import instructions</a> and check what Claude saved.</p></div>
       <div class="card"><span class="tag">2 · Instructions</span>
         <p>Copy the preferences you still use into Claude’s personal preferences or a project’s instructions.</p></div>
       <div class="card"><span class="tag">3 · Chats</span>
@@ -460,7 +652,7 @@
     <h2>FAQ</h2>
     <p class="h2sub">Common questions.</p>
     <details><summary>Where does my data go?</summary><p>The kit reads from ChatGPT in your browser and saves files locally. It has no export upload service. Anything you share with Claude or post on GitHub leaves your device.</p></details>
-    <details><summary>Can I use the viewer without installing anything?</summary><p>Yes. Open the viewer and choose a compatible JSON archive or memories file. Download the viewer HTML for offline use.</p></details>
+    <details><summary>Can I use the viewer without installing anything?</summary><p>Yes. Open the viewer and choose your downloaded conversations or memories file. Use “Save for offline use” to keep a copy of the viewer on your computer.</p></details>
     <details><summary>What if the download stops?</summary><p>Check your browser’s downloads. Select Download again if needed. Confirm saving only after checking the file. If you closed the tab, rerun the export.</p></details>
     <details><summary>Why did a chat appear twice?</summary><p>Chats without reliable revision or account information are included again. New messages and changed export options also make a chat eligible.</p></details>
     <details><summary>How can I report an issue?</summary><p>Describe the problem without sharing your chats. The Debug tab previews a summary for troubleshooting. Review it before sharing. Keep raw chats and account files private.</p></details>
@@ -544,11 +736,39 @@
       tabs[next].focus({preventScroll:true});
     });
   });
-  selectTab(linkedTab() || preferredTab(), false);
-  window.addEventListener("hashchange", function () {
-    var linked = linkedTab();
-    if (linked) selectTab(linked, false);
-  });
+  // Each lesson has a permanent link. With JavaScript off they read in order.
+  var guide = document.getElementById("walkthrough");
+  var route = Array.from(guide.querySelectorAll(".route a"));
+  var lessons = route.map(function (link) { return document.getElementById(link.hash.slice(1)); });
+  var suggested = preferredTab();
+  var useBrowser = document.getElementById("use-browser");
+  if (!/Mobile|Android/.test(navigator.userAgent) && /Firefox\/|Edg\/|Chrome\/|Version\/.*Safari\//.test(navigator.userAgent)) {
+    useBrowser.href = "#" + suggested.id;
+    useBrowser.textContent = "Use " + suggested.textContent + " →";
+  } else {
+    useBrowser.previousElementSibling.textContent = "On a phone? Open this guide on your computer.";
+  }
+  function showLesson(initial) {
+    var tab = linkedTab() || tabs.find(function (item) {
+      return "#" + item.getAttribute("aria-controls") === location.hash;
+    });
+    var step = tab ? 1 : route.findIndex(function (a) { return a.hash === location.hash; });
+    if (step < 0 && !initial) return;
+    var linked = step >= 0;
+    if (!linked) step = 0;
+    if (tab || initial) selectTab(tab || suggested, false);
+    lessons.forEach(function (lesson, i) {
+      lesson.hidden = i !== step;
+      if (i === step) route[i].setAttribute("aria-current", "step");
+      else route[i].removeAttribute("aria-current");
+    });
+    if (linked) {
+      lessons[step].querySelector(".h2sub").focus({preventScroll:true});
+      guide.scrollIntoView({behavior:"instant"});
+    }
+  }
+  showLesson(true);
+  window.addEventListener("hashchange", function () { showLesson(false); });
 
   async function readScript() {
     var url = new URL(document.getElementById("script-source").href);
