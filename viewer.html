@@ -158,8 +158,6 @@
   .old-export-banner a { color: var(--accent); text-decoration: underline; }
 
   /* ===== PULSE ANIMATION ===== */
-  @keyframes branch-pulse { 0%, 100% { box-shadow: none; } 50% { box-shadow: 0 0 0 3px rgba(152,152,212,0.25); } }
-  .branch-highlight { animation: branch-pulse 1.5s ease-in-out 2; border-radius: 2px; }
 
   /* ===== VERSION FOOTER ===== */
   .viewer-footer { padding: 6px 16px; border-top: 1px solid var(--border); font-size: 0.65rem; color: var(--text-faint); font-family: var(--mono); text-align: center; }
@@ -203,6 +201,77 @@
   .sort-btn { padding: 4px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; color: var(--text-dim); font-size: 0.72rem; font-family: var(--mono); cursor: pointer; transition: all 0.15s; }
   .sort-btn:hover { border-color: var(--accent); color: var(--text); }
   .sort-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+  /* ===== CARBON AMBER: same parts as the export panel ===== */
+  .brandbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .brand { font-family: var(--mono); font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--text); white-space: nowrap; }
+  .brand i { font-style: normal; color: var(--accent); margin: 0 8px; }
+  .brandmeta { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-faint); white-space: nowrap; }
+  .led { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .tab-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tab-btn { height: 40px; padding: 0 4px; font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; border-bottom: none; border-left: 1px solid var(--border); transition: none; }
+  .tab-btn:first-child { border-left: none; }
+  .tab-btn:hover { background: none; color: var(--text); }
+  .tab-btn.active { background: var(--accent); color: #131313; font-weight: 600; }
+  .tab-btn.active .tab-badge { color: #3a2a00; }
+  .tab-btn.empty { opacity: 1; color: #7d796f; }
+  .sidebar-stats, .memory-stats { padding: 12px 16px; }
+  .statgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .statcell { background: #0c0c0c; border: 1px solid var(--border); padding: 8px 10px; min-width: 0; }
+  .statcell span { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .statcell b { display: block; font-family: var(--mono); font-size: 18px; font-weight: 600; color: var(--accent); margin-top: 2px; }
+  .sidebar-header { padding: 12px 16px; }
+  .search-box, .memory-search { padding: 8px 10px; background: #0c0c0c; font-family: var(--mono); font-size: 12px; color-scheme: dark; }
+  .search-box::placeholder { color: #8a867c; }
+  .search-wrap::before { content: none; }
+  .sort-controls { padding: 8px 16px; }
+  .sort-btn { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; background: var(--surface); transition: none; }
+  .sort-btn.active { background: var(--accent); border-color: var(--accent); color: #131313; font-weight: 600; }
+  .filter-controls { padding: 6px 16px 8px !important; }
+  .convo-item { padding: 12px 16px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; transition: none; }
+  .convo-item.active { background: var(--surface); border-left-color: var(--accent); }
+  .convo-item .meta { text-transform: uppercase; font-size: 10px; letter-spacing: .04em; flex-wrap: wrap; gap: 4px 10px; }
+  .chat-header { background: var(--sidebar); padding: 12px 24px; }
+  .chat-meta { text-transform: uppercase; font-size: 10px; letter-spacing: .06em; }
+  .hid-toggle { text-transform: uppercase; letter-spacing: .06em; font-size: 10px; }
+  .msg-avatar { font-family: var(--mono); font-size: 11px; font-weight: 600; border: 1px solid var(--border); }
+  .message.user .msg-avatar { background: var(--accent); border-color: var(--accent); color: #131313; }
+  .message.assistant .msg-avatar { background: var(--surface); color: var(--accent); }
+  .message.user .msg-bubble { border: 1px solid #5a4a1f; }
+  .msg-model { border: 1px solid var(--border); background: none; color: var(--text-faint); }
+  .thinking-indicator { font-family: var(--mono); font-style: normal; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+  .tool-indicator { background: #0c0c0c; }
+  .msg-bubble pre, .fold-body pre { background: #0c0c0c !important; border: 1px solid var(--border); font-family: var(--mono); white-space: pre-wrap; }
+  .msg-bubble code, .fold-body code { font-family: var(--mono); background: #0c0c0c !important; border: 1px solid var(--border); color: var(--accent); }
+  .msg-bubble pre code, .fold-body pre code { border: none; color: inherit; padding: 0 !important; }
+  .img-placeholder { background: #0c0c0c; border-style: solid; }
+  .add-more-btn { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; border-style: solid; background: var(--surface); color: var(--text); padding: 8px 14px; transition: none; }
+  .viewer-footer { text-transform: uppercase; letter-spacing: .06em; font-size: 10px; padding: 8px 16px; }
+  .old-export-banner { background: #221a08; border-bottom: 1px solid var(--accent); color: var(--text); }
+  .empty-chat { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+  .search-result, .memory-item, .instr-card { background: var(--surface); }
+  .instr-section h3 { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; font-weight: 600; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  /* drop zone as a panel */
+  .drop-zone { background: var(--bg); }
+  .drop-zone-inner { text-align: left; max-width: 560px; width: 100%; background: var(--sidebar); border: 1px solid var(--border); border-top: 3px solid var(--accent); }
+  .drop-zone.dragover .drop-zone-inner { outline: 2px solid var(--accent); outline-offset: 6px; }
+  .dz-body { padding: 24px; }
+  .drop-zone-inner h1 { font-size: 1.5rem; margin-bottom: 8px; }
+  .dz-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 20px 0; }
+  .dz-tile { background: var(--surface); border: 1px solid var(--border); padding: 12px; }
+  .dz-tile svg { color: var(--accent); display: block; margin-bottom: 8px; }
+  .dz-tile b { display: block; font-size: 0.9rem; }
+  .dz-tile span { display: block; font-family: var(--mono); font-size: 10px; color: var(--text-faint); margin-top: 3px; overflow-wrap: anywhere; }
+  .file-btn { width: 100%; justify-content: center; min-height: 48px; color: #131313; transition: none; }
+  .file-btn:hover { opacity: 1; background: #ffc24d; transform: none; }
+  .dz-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding: 10px 16px; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-faint); }
+  .dz-foot a { color: var(--accent); }
+  .segbar { height: 14px; background: repeating-linear-gradient(90deg, #2a2822 0 12px, transparent 12px 15px); overflow: hidden; }
+  .segbar > div { height: 100%; width: 0%; background: repeating-linear-gradient(90deg, var(--accent) 0 12px, transparent 12px 15px); transition: width .2s; }
+  @media (max-width: 560px) { .dz-tiles { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -211,20 +280,26 @@
   <!-- INITIAL DROP ZONE -->
   <div class="drop-zone" id="drop-zone">
     <div class="drop-zone-inner">
-      
-      <h1>ChatGPT Export Viewer</h1>
-      <p>Browse your exported conversations, memories, and settings. Everything stays on your machine.</p>
-      <button class="file-btn" onclick="document.getElementById('file-input').click()">Choose files</button>
-      <input type="file" id="file-input" accept=".json,.md,.txt" multiple style="display:none">
-      <div class="or">or drag and drop your files here</div>
-      <p style="font-size:0.82rem; color:var(--text-faint); line-height:1.6; margin-top:8px;">Supports: <strong style="color:var(--text-dim);">conversations</strong> (.json) · <strong style="color:var(--text-dim);">memories</strong> (.md) · <strong style="color:var(--text-dim);">instructions</strong> (.json)<br>Drop multiple files at once or load them one at a time.</p>
-      <p style="font-size:0.78rem; color:var(--text-faint); margin-top:12px;">Works with files exported by <a href="https://gpt2claude.com" style="color:var(--accent);text-decoration:none;">GPT→Claude Migration Kit</a> or ChatGPT's official export.</p>
-      <p style="font-size:0.75rem; color:var(--text-faint); margin-top:8px;">No data is uploaded anywhere. <a href="viewer.html" download style="color:var(--accent);text-decoration:none;">Download this page</a> to use offline.</p>
+      <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Export viewer v3.0</div></div>
+      <div class="dz-body">
+        <h1>Read your ChatGPT export</h1>
+        <p style="margin-bottom:0;">Drop your exported files here, or choose them. Everything stays on this computer.</p>
+        <div class="dz-tiles">
+          <div class="dz-tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg><b>Conversations</b><span>chatgpt_all_conversations.json</span></div>
+          <div class="dz-tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><b>Memories</b><span>chatgpt_memories.md</span></div>
+          <div class="dz-tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><b>Instructions</b><span>chatgpt_instructions.json</span></div>
+        </div>
+        <button class="file-btn" type="button" onclick="document.getElementById('file-input').click()">Choose files</button>
+        <input type="file" id="file-input" accept=".json,.md,.txt" multiple style="display:none">
+        <p style="font-size:0.82rem;color:var(--text-faint);margin:14px 0 0;">Several files at once is fine. Also opens ChatGPT's official export.</p>
+      </div>
+      <div class="dz-foot"><span>Nothing is uploaded</span><span><a href="https://gpt2claude.com">Get the export tool</a> · <a href="viewer.html" download>Save for offline use</a></span></div>
     </div>
   </div>
 
   <!-- SIDEBAR (hidden until file loaded) -->
   <div class="sidebar" id="sidebar" style="display:none;">
+    <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Viewer</div></div>
     <div class="tab-bar" id="tab-bar">
       <button class="tab-btn active" data-tab="conversations" onclick="switchTab('conversations')">
         Chats<span class="tab-badge" id="tab-badge-convos"></span>
@@ -244,7 +319,7 @@
       </div>
       <div class="sidebar-header">
         <div class="search-wrap">
-          <input type="text" class="search-box" id="search-box" placeholder="Search all messages...">
+          <input type="text" class="search-box" id="search-box" placeholder="Search all messages" aria-label="Search all messages">
         </div>
       </div>
       <div class="sidebar-stats" id="sidebar-stats"></div>
@@ -255,7 +330,7 @@
         <button class="sort-btn" data-sort="longest">Longest</button>
       </div>
       <div class="filter-controls" id="filter-controls" style="padding:6px 20px 8px;border-bottom:1px solid var(--border);">
-        <select id="model-filter" style="width:100%;padding:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius: 2px;color:var(--text);font-family:var(--mono);font-size:0.75rem;outline:none;cursor:pointer;">
+        <select id="model-filter" aria-label="Filter by model" style="width:100%;padding:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius: 2px;color:var(--text);font-family:var(--mono);font-size:0.75rem;outline:none;cursor:pointer;">
           <option value="">All models</option>
         </select>
       </div>
@@ -266,7 +341,7 @@
     <div class="tab-panel" id="panel-memories">
       <div class="sidebar-header">
         <div class="search-wrap">
-          <input type="text" class="search-box" id="memory-search" placeholder="Search memories...">
+          <input type="text" class="search-box" id="memory-search" placeholder="Search memories" aria-label="Search memories">
         </div>
       </div>
       <div class="memory-stats" id="memory-stats"></div>
@@ -293,12 +368,12 @@
   <!-- MAIN CONTENT (hidden until file loaded) -->
   <div class="main" id="main-area" style="display:none;">
     <div class="chat-header" id="chat-header">
-      <button class="mobile-toggle" id="mobile-toggle" onclick="toggleSidebar()">☰</button>
+      <button class="mobile-toggle" id="mobile-toggle" onclick="toggleSidebar()" aria-label="Show or hide the list">☰</button>
       <div class="chat-title" id="chat-title">Select a conversation</div>
       <div class="chat-meta" id="chat-meta"></div>
       <label class="hid-toggle" id="hid-toggle"><input type="checkbox" id="show-hidden"> Show hidden</label>
     </div>
-    <div class="empty-chat" id="empty-chat">← Pick a conversation from the sidebar</div>
+    <div class="empty-chat" id="empty-chat">Pick a conversation from the list</div>
     <div class="chat-messages" id="chat-messages" style="display:none;"></div>
     <div class="search-results" id="search-results" style="display:none;"></div>
     <div id="memory-main" style="display:none;flex-direction:column;flex:1;background:var(--chat-bg);overflow:hidden;"></div>
@@ -333,6 +408,7 @@ function switchTab(tab) {
     showInstructionsMain();
   } else {
     // Restore conversations view
+    setHeader("Select a conversation", "");
     document.getElementById("chat-messages").style.display = "none";
     document.getElementById("empty-chat").style.display = "flex";
     document.getElementById("search-results").style.display = "none";
@@ -341,10 +417,17 @@ function switchTab(tab) {
   }
 }
 
+function setHeader(title, meta) {
+  document.getElementById("chat-title").textContent = title;
+  document.getElementById("chat-meta").textContent = meta || "";
+  var ht = document.getElementById("hid-toggle");
+  if (ht) ht.style.display = "none";
+}
+
 function updateTabBadges() {
   document.getElementById("tab-badge-convos").textContent = conversations.length > 0 ? " (" + conversations.length + ")" : "";
   document.getElementById("tab-badge-mem").textContent = memories.length > 0 ? " (" + memories.length + ")" : "";
-  document.getElementById("tab-badge-instr").textContent = instructionsData ? " ✓" : "";
+  document.getElementById("tab-badge-instr").textContent = instructionsData ? "" : "";
 
   // Remove 'empty' class from tabs that have data
   var tabs = document.querySelectorAll(".tab-btn");
@@ -411,8 +494,7 @@ function loadFile(file) {
     dropZone.innerHTML = '<div class="loading"><div class="spinner"></div>' +
       '<div style="margin-top:12px;font-size:0.95rem;font-weight:600;">Loading ' + escHtml(file.name) + '</div>' +
       '<div style="font-size:0.78rem;color:var(--text-faint);margin-top:4px;">' + sizeMB + ' MB</div>' +
-      '<div style="width:280px;margin:16px auto 0;"><div style="width:100%;height:6px;background:var(--surface);border-radius:3px;overflow:hidden;">' +
-      '<div id="load-progress" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#e8c49a);border-radius:3px;transition:width 0.2s;"></div></div>' +
+      '<div style="width:300px;margin:16px auto 0;"><div class="segbar"><div id="load-progress"></div></div>' +
       '<div id="load-status" style="font-size:0.75rem;color:var(--text-dim);margin-top:8px;font-family:var(--mono);">Reading file...</div></div></div>';
   }
 
@@ -483,9 +565,12 @@ function detectFileType(filename, content) {
 }
 
 function processFile(filename, content) {
-  var kind = detectFileType(filename, content);
-  if (kind.indexOf("unsupported:") === 0) { alert(filename + "\n\n" + kind.substring(12)); return; }
   var type = detectFileType(filename, content);
+  if (type.indexOf("unsupported:") === 0) {
+    alert(filename + "\n\n" + type.substring(12));
+    if (!conversations.length && !memories.length && !instructionsData) location.reload();
+    return;
+  }
 
   if (type === "memories") {
     processMemories(content);
@@ -604,10 +689,10 @@ function processConversations(content) {
   var withErrors = conversations.filter(function(c) { return c.messageCount === 0; }).length;
   var totalMsgs = conversations.reduce(function(sum, c) { return sum + c.messageCount; }, 0);
   var branchedCount = conversations.filter(function(c) { return c.hasBranches; }).length;
-  var statsText = conversations.length + " conversations · " + totalMsgs.toLocaleString() + " messages";
-  if (branchedCount > 0) statsText += " · " + branchedCount + " with other versions";
-  if (withErrors > 0) statsText += " · " + withErrors + " empty";
-  document.getElementById("sidebar-stats").textContent = statsText;
+  document.getElementById("sidebar-stats").innerHTML = '<div class="statgrid">' +
+    '<div class="statcell"><span>Chats</span><b>' + conversations.length.toLocaleString() + '</b></div>' +
+    '<div class="statcell"><span>Messages</span><b>' + totalMsgs.toLocaleString() + '</b></div>' +
+    '<div class="statcell"><span>' + (withErrors > 0 ? 'Empty' : 'Branched') + '</span><b>' + (withErrors > 0 ? withErrors : branchedCount).toLocaleString() + '</b></div></div>';
 
   // Show banner for old exports without branch data
   if (exportFormatVersion < 3 && !isRawExport) {
@@ -690,6 +775,7 @@ function showMemoryMain() {
   document.getElementById("empty-chat").style.display = "none";
   document.getElementById("search-results").style.display = "none";
   document.getElementById("instr-main").style.display = "none";
+  setHeader("Memories", memories.length ? memories.length + " saved facts" : "");
   var mm = document.getElementById("memory-main");
   mm.style.display = "flex";
   if (memories.length === 0) {
@@ -743,13 +829,17 @@ function renderInstructionsSidebar() {
         else html += '<div class="value">' + escHtml(JSON.stringify(item, null, 2)) + '</div>';
       }
     } else {
-      html += '<div class="value">' + escHtml(JSON.stringify(ci, null, 2)) + '</div>';
+      var anyText = false;
+      ["name_user_message", "role_user_message", "traits_model_message", "other_user_message"].forEach(function(k) {
+        if (typeof ci[k] === "string" && ci[k].trim()) { anyText = true; html += '<div class="label" style="margin-top:10px;">' + escHtml(k.replace(/_message$/, "").replace(/_/g, " ")) + '</div><div class="value">' + escHtml(ci[k]) + '</div>'; }
+      });
+      if (!anyText) html += '<div class="value empty">No custom instructions were set in ChatGPT.</div>';
     }
     html += '</div></div>';
   }
 
   // Settings
-  if (d.settings) {
+  if (d.settings && !(Object.keys(d.settings).length === 1 && d.settings.note)) {
     html += '<div class="instr-section"><h3>Account Settings</h3><div class="instr-card">';
     var settings = d.settings;
     var keys = Object.keys(settings);
@@ -762,7 +852,12 @@ function renderInstructionsSidebar() {
   }
 
   // Anything else in the data
-  var otherKeys = Object.keys(d).filter(function(k) { return k !== "custom_instructions" && k !== "settings"; });
+  var taskCount = 0;
+  ["scheduled_tasks_active", "scheduled_tasks_paused"].forEach(function(k) { if (d[k] && Array.isArray(d[k].items)) taskCount += d[k].items.length; });
+  if (d.scheduled_tasks_active || d.scheduled_tasks_paused) {
+    html += '<div class="instr-section"><h3>Scheduled tasks</h3><div class="instr-card"><div class="instr-pair"><span class="key">tasks</span><span class="val">' + taskCount + '</span></div></div></div>';
+  }
+  var otherKeys = Object.keys(d).filter(function(k) { return k !== "custom_instructions" && k !== "settings" && k.indexOf("scheduled_tasks_") !== 0; });
   if (otherKeys.length > 0) {
     html += '<div class="instr-section"><h3>Other Data</h3><div class="instr-card">';
     for (var i = 0; i < otherKeys.length; i++) {
@@ -787,6 +882,7 @@ function showInstructionsMain() {
   document.getElementById("empty-chat").style.display = "none";
   document.getElementById("search-results").style.display = "none";
   document.getElementById("memory-main").style.display = "none";
+  setHeader("Instructions", "");
   var im = document.getElementById("instr-main");
   im.style.display = "flex";
   if (!instructionsData) {
@@ -823,7 +919,8 @@ function showInstructionsMain() {
     if (typeof ci2[more[mi][0]] === "string" && ci2[more[mi][0]].trim()) html += card(more[mi][1], ci2[more[mi][0]]);
   }
   var sm = instructionsData.summary;
-  if (sm && sm.has_custom_instructions === false) html += card("Custom instructions", "No custom instructions were set in ChatGPT.");
+  var ciEmpty = !["about_user_message", "about_model_message", "name_user_message", "role_user_message", "traits_model_message", "other_user_message"].some(function(k) { return typeof ci2[k] === "string" && ci2[k].trim(); });
+  if ((sm && sm.has_custom_instructions === false) || (!sm && d.custom_instructions && !Array.isArray(d.custom_instructions) && ciEmpty)) html += card("Custom instructions", "No custom instructions were set in ChatGPT.");
   var tasks = [];
   ["scheduled_tasks_active", "scheduled_tasks_paused"].forEach(function(k) {
     var list = d[k] && d[k].items;
@@ -1399,8 +1496,13 @@ function renderMarkdown(text) {
     .replace(/\uE200image_group\uE202\{[^}]*\}\uE201/g, "[🖼 images]")
     .replace(/\uE200[\s\S]*?\uE201/g, "");
   var s = escHtml(cleaned);
+  // Lift code out first, so bold, italic and list rules never touch it
+  var codeStore = [];
+  var stash = function(html) { codeStore.push(html); return "\uE000" + (codeStore.length - 1) + "\uE001"; };
+  s = s.replace(/```[\w+#.-]*\n?([\s\S]*?)```/g, function(m0, body) { return stash('<pre style="padding:10px 12px;overflow-x:auto;font-size:0.85em;margin:8px 0;">' + body.replace(/\n$/, "") + '</pre>'); });
+  s = s.replace(/`([^`\n]+)`/g, function(m0, body) { return stash('<code style="padding:1px 5px;font-size:0.88em;">' + body + '</code>'); });
   // Image placeholders — [🖼 description] markers from export
-  s = s.replace(/\[🖼\s*([^\]]*)\]/g, '<div class="img-placeholder"><svg width="36" height="36" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="8" fill="rgba(212,165,116,0.1)"/><path d="M10 24l5-7 4 5 3-4 4 6H10z" fill="rgba(212,165,116,0.3)"/><circle cx="23" cy="14" r="3" fill="rgba(212,165,116,0.3)"/></svg><span>$1<br><span style="font-size:0.72rem;color:var(--text-faint);">Image not included in export</span></span></div>');
+  s = s.replace(/\[🖼\s*([^\]]*)\]/g, '<div class="img-placeholder"><svg width="36" height="36" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="8" fill="rgba(255,178,36,0.12)"/><path d="M10 24l5-7 4 5 3-4 4 6H10z" fill="rgba(255,178,36,0.45)"/><circle cx="23" cy="14" r="3" fill="rgba(255,178,36,0.45)"/></svg><span>$1<br><span style="font-size:0.72rem;color:var(--text-faint);">Image not included in export</span></span></div>');
   // Headers
   s = s.replace(/^### (.+)$/gm, '<strong style="font-size:1.05em;">$1</strong>');
   s = s.replace(/^## (.+)$/gm, '<strong style="font-size:1.1em;">$1</strong>');
@@ -1409,10 +1511,6 @@ function renderMarkdown(text) {
   s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   // Italic
   s = s.replace(/\*(.+?)\*/g, '<em>$1</em>');
-  // Inline code
-  s = s.replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:3px;font-size:0.88em;">$1</code>');
-  // Code blocks
-  s = s.replace(/```[\w]*\n([\s\S]*?)```/g, '<pre style="background:rgba(0,0,0,0.3);padding:10px 12px;border-radius: 2px;overflow-x:auto;font-size:0.85em;margin:8px 0;">$1</pre>');
   // Lists (- or *)
   s = s.replace(/^[\-\*] (.+)$/gm, '<span style="display:block;padding-left:1.2em;text-indent:-0.8em;">• $1</span>');
   // Numbered lists
@@ -1421,6 +1519,7 @@ function renderMarkdown(text) {
   s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">$1</a>');
   // Plain URLs
   s = s.replace(/(^|[^"=])(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--accent);word-break:break-all;">$2</a>');
+  s = s.replace(/\uE000(\d+)\uE001/g, function(m0, n) { return codeStore[Number(n)]; });
   return s;
 }
 
