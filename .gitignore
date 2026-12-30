@@ -1,0 +1,9 @@
+/dist/
+/web-ext-artifacts/
+/node_modules/
+__pycache__/
+*.xpi
+*.zip
+.env
+.env.*
+*.pem

@@ -1,3 +1,43 @@
+# v3.0.2 Changelog (30 Dec 2026 UTC)
+
+- Read beyond short list pages, stop repeated pages and warn on mismatched totals. This includes the main, archived and shared lists.
+- Retry missing and unreadable batch entries. Mark records that fail verification as incomplete, retaining any readable messages.
+- Confirm a saved conversation file before updating local history. Skip a revision only under the same account and export options. Previously saved ID-only entries will be exported again.
+- Cancel or repeat a download. Stop after three rate-limit retries.
+- Review aggregate diagnostics before saving. Exclude arbitrary URL values, page details, response text and logs. Omit account details from conversation JSON.
+- Merge conversation archives in the viewer. Handle unusual identifiers, keyboard selection, malformed JSON and conflicting revisions.
+- Update the documentation, website preview, local test suite and release packaging checks.
+
+The [signed Firefox extension, viewer, console script and checksums](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2) are available together. This release includes the memory date and pagination changes below.
+
+# v3.0.1 Changelog (30 Dec 2026)
+
+Memory dates. Some ChatGPT memories are years old; the export now says how old each one is.
+
+## Memories
+- Each memory now shows the date ChatGPT saved it and, if it changed later, the date it was last updated: `12. [saved 2024-01-05 | updated 2025-02-01] ...`
+- Memories are ordered newest first. Memories without a date come last
+- The file header gives the date range and notes that old memories may be out of date
+- The tags for older and project memories moved into the same bracket as the dates
+- Later lines of a multi-line memory are indented, so a numbered list inside a memory can no longer be read as the next memory (`# Format: 2` in the header)
+
+## Conversations
+- Fixed: the scan stopped at the first page with fewer than 100 chats, even in the middle of the list, so an export could silently miss every older chat. The scan now continues until ChatGPT returns an empty page, and repeated list entries are dropped
+- The progress counter shows the number being downloaded, not the number scanned, when Auto-increment skips chats
+- Debug tab: "Save the open chat, raw" saves one chat exactly as ChatGPT stores it
+
+## Viewer
+- Shows the saved and updated dates on each memory
+- Sort memories by file order, newest or oldest, and filter by age (last 12 months, older than 1, 2 or 3 years)
+- The main pane follows the search, sort and age filter
+- Fixed: the project tag was not recognised in files from 3.0.0 and earlier
+- Files from earlier versions still load
+
+## Import
+- The suggested prompt for memories now tells Claude that items are dated and old ones may be stale
+
+---
+
 # v3.0.0 Changelog (30 Dec 2026)
 
 First release since April. ChatGPT changed several internal interfaces; the tool was rebuilt and tested against a live account (3,816 conversations, 126 Library files, 220 generated images).

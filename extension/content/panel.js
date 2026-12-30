@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit — Panel UI Controller v3.0.0
+// GPT2Claude Migration Kit — Panel UI Controller v3.0.2
 // Fixes: wired settings, error display, notifications, model filter
 // v2.8: branch toggle, visible warnings, Library and generated-image export
 
@@ -8,6 +8,7 @@
   var panelOpen = false;
   var scannedConversations = null;
   var modelCounts = {};
+  var currentDownload = null;
   var settings = {
     autoIncrement: true,
     includeArchived: true,
@@ -147,7 +148,7 @@
         '<button class="g2c-export-btn" id="g2c-btn-instructions"><div class="g2c-btn-icon">' + ico("sliders") + '</div><div class="g2c-btn-text">Instructions<div class="g2c-btn-sub">Your custom instructions and scheduled tasks</div></div></button>' +
         '<button class="g2c-export-btn" id="g2c-btn-library"><div class="g2c-btn-icon">' + ico("folder") + '</div><div class="g2c-btn-text">Library files<div class="g2c-btn-sub">Scan first, then choose</div></div></button>' +
         '<button class="g2c-export-btn" id="g2c-btn-images"><div class="g2c-btn-icon">' + ico("image") + '</div><div class="g2c-btn-text">Generated images<div class="g2c-btn-sub">Scan first, then choose</div></div></button>' +
-        '<button class="g2c-export-btn accent" id="g2c-btn-all"><div class="g2c-btn-icon">' + ico("download") + '</div><div class="g2c-btn-text"><span>Export everything</span><div class="g2c-btn-sub">Memories, instructions and conversations</div></div></button>' +
+        '<button class="g2c-export-btn accent" id="g2c-btn-all"><div class="g2c-btn-icon">' + ico("download") + '</div><div class="g2c-btn-text"><span>Core export</span><div class="g2c-btn-sub">Memories, instructions and conversations</div></div></button>' +
         '</div>' +
       '</div>' +
       '<div id="g2c-tab-history" style="display:none"></div>' +
@@ -162,7 +163,7 @@
       '<div class="g2c-log" id="g2c-log"></div>' +
     '</div>' +
     '<div class="g2c-footer">' +
-      '<span class="g2c-footer-text">All data stays in your browser</span>' +
+      '<span class="g2c-footer-text">Exports saved locally</span>' +
       '<div class="g2c-footer-links">' +
         '<a href="' + browser.runtime.getURL("help/help.html") + '" target="_blank" rel="noopener noreferrer">Help</a>' +
         '<a href="https://github.com/siamsnus/GPT2Claude-Migration-Kit" target="_blank" rel="noopener noreferrer">GitHub</a>' +
@@ -173,6 +174,7 @@
   // ── Event Wiring ──
   function wireEvents(panel) {
     panel.querySelector("#g2c-close").addEventListener("click", function() {
+      if (currentDownload) currentDownload.abort();
       panel.style.animation = "g2c-fadein 0.2s ease-out reverse";
       setTimeout(function() { panel.remove(); panelOpen = false; }, 200);
     });
@@ -232,18 +234,31 @@
         'API check: <b id="g2c-diag-check">' + esc(check) + '</b>' +
       '</div>' +
       '<button class="g2c-export-btn" id="g2c-btn-apicheck"><div class="g2c-btn-icon">' + ico("pulse") + '</div><div class="g2c-btn-text">Run API check<div class="g2c-btn-sub">Tests every ChatGPT call the tool relies on. Read-only, about 20 seconds</div></div></button>' +
-      '<button class="g2c-export-btn accent" id="g2c-btn-diagreport"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Download diagnostic report</span><div class="g2c-btn-sub">Everything recorded so far, as one JSON file</div></div></button>' +
+      '<button class="g2c-export-btn" id="g2c-btn-rawchat"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Save the open chat, raw</span><div class="g2c-btn-sub">Private file, including chat text. Keep it off public issue trackers.</div></div></button>' +
+      '<button class="g2c-export-btn accent" id="g2c-btn-diagreport"><div class="g2c-btn-icon">' + ico("file") + '</div><div class="g2c-btn-text"><span>Preview diagnostic report</span><div class="g2c-btn-sub">Review the exact JSON before downloading</div></div></button>' +
+      '<div id="g2c-report-review" hidden>' +
+        '<pre style="overflow:auto;max-height:200px;font:11px/1.5 monospace;color:#d8d4c8"></pre>' +
+        '<button class="g2c-export-btn" id="g2c-save-report">Save reviewed report</button>' +
+      '</div>' +
       '<div style="font-size:11px;color:#a39f94;line-height:1.6;margin-top:10px">' +
-        '<b style="color:#d8d4c8">In the report:</b> endpoint names, status codes, timings, counts, field names, page structure.<br>' +
-        '<b style="color:#d8d4c8">Never in the report:</b> chat text, titles, project names, file names, links, tokens. Ids are replaced by placeholders.<br>' +
-        'Nothing is sent anywhere. The file is saved to your computer and you choose whether to share it.' +
+        'The report summarizes request categories, statuses, timings and counts. Review it before sharing. Raw chats and account files contain private information.' +
       '</div>');
     container.querySelector("#g2c-btn-apicheck").addEventListener("click", doApiCheck);
-    container.querySelector("#g2c-btn-diagreport").addEventListener("click", function() {
+    container.querySelector("#g2c-btn-rawchat").addEventListener("click", async function() {
+      setButtonState("g2c-btn-rawchat", "running", "Fetching…");
       try {
-        G2C.downloadDiagnosticReport(settings);
-        setButtonState("g2c-btn-diagreport", "done", "Saved as gpt2claude_diagnostics.json");
-      } catch (e) { addLog("Report failed: " + e.message, "error"); setButtonState("g2c-btn-diagreport", "error", e.message); }
+        var raw = await G2C.downloadRawConversation();
+        setButtonState("g2c-btn-rawchat", "done", "Saved as chatgpt_raw_conversation.json (" + G2C.fmtBytes(raw.bytes) + ")");
+      } catch (e) { addLog("Raw save failed: " + e.message, "error"); setButtonState("g2c-btn-rawchat", "error", e.message); }
+    });
+    container.querySelector("#g2c-btn-diagreport").addEventListener("click", function() {
+      var section = container.querySelector("#g2c-report-review");
+      var report = G2C.buildDiagnosticReport();
+      section.querySelector("pre").textContent = JSON.stringify(report, null, 2);
+      section.hidden = false;
+      section.querySelector("button").onclick = function() {
+        G2C.downloadDiagnosticReport(report);
+      };
     });
   }
 
@@ -284,7 +299,7 @@
         var errText = h.errors > 0 ? " · " + h.errors + " errors" : "";
         html += '<div class="g2c-history-item"><div>' +
           '<div class="g2c-history-date">' + dateStr + '</div>' +
-          '<div class="g2c-history-meta">' + (h.conversations || 0).toLocaleString() + ' conversations · ' + esc(h.size || "?") + esc(errText) + '</div>' +
+          '<div class="g2c-history-meta">' + chatCount(h.conversations || 0) + ' · ' + esc(h.size || "?") + esc(errText) + '</div>' +
         '</div><span class="g2c-history-badge ' + (isInc ? 'incremental' : 'full') + '">' + esc(h.type || "Full export") + '</span></div>';
       }
       setHTML(container, html);
@@ -299,12 +314,12 @@
       if (s) settings = s;
       normalizeSettings();
       setHTML(container, '<div class="g2c-filter-label">Export defaults</div>' +
-        buildToggle("autoIncrement", "Auto-increment (skip previous exports)", settings.autoIncrement) +
+        buildToggle("autoIncrement", "Skip unchanged chats after I confirm saving", settings.autoIncrement) +
         buildToggle("includeArchived", "Include archived conversations", settings.includeArchived) +
         buildToggle("includeShared", "Include shared conversations", settings.includeShared) +
         buildToggle("includeBranches", "Include regenerated replies and edited branches", settings.includeBranches) +
         buildToggle("includeThinking", "Include the model's reasoning summaries", settings.includeThinking) +
-        buildToggle("includeAccountDetails", "Also save ChatGPT account and model details (separate file, rarely needed)", settings.includeAccountDetails) +
+        buildToggle("includeAccountDetails", "Include a separate private account file (may contain IDs)", settings.includeAccountDetails) +
         '<div class="g2c-filter-label" style="margin-top:16px">Notifications</div>' +
         buildToggle("notifyComplete", "Notify when export completes", settings.notifyComplete) +
         '<div class="g2c-filter-label" style="margin-top:16px">Data</div>' +
@@ -377,6 +392,7 @@
   }
 
   async function doScanConversations() {
+    if (currentDownload) return;
     setButtonState("g2c-btn-convos", "running", "Scanning...");
     showArea("scan");
     setHTML(document.getElementById("g2c-scan-area"), '<div class="g2c-scan-hero">' +
@@ -400,7 +416,7 @@
         modelCounts = models;
       }, { includeArchived: settings.includeArchived, includeShared: settings.includeShared });
 
-      setButtonState("g2c-btn-convos", "done", scannedConversations.length + " conversations found");
+      setButtonState("g2c-btn-convos", "done", chatCount(scannedConversations.length) + " found");
       showFilterPanel();
     } catch (e) {
       addLog("Scan failed: " + e.message, "error");
@@ -444,17 +460,17 @@
 
     setHTML(filterArea, '<div style="text-align:center;margin-bottom:14px">' +
         '<span style="font-size:28px;font-weight:800;color:#6fe08a">' + count.toLocaleString() + '</span>' +
-        '<span style="font-size:12px;color:#a39f94"> conversations scanned</span>' +
+        '<span style="font-size:12px;color:#a39f94"> ' + (count === 1 ? 'conversation' : 'conversations') + ' scanned</span>' +
       '</div>' +
       warningsHtml(G2C.getWarnings()) +
       '<div class="g2c-filter-section"><div class="g2c-filter-label">Search conversations</div>' +
         '<input type="text" class="g2c-filter-input" id="g2c-search" placeholder="Filter by title…">' +
       '</div>' +
       modelHtml +
-      '<div class="g2c-filter-summary" id="g2c-filter-summary">' + count + ' conversations selected</div>' +
+      '<div class="g2c-filter-summary" id="g2c-filter-summary">' + chatCount(count) + ' selected</div>' +
       '<button class="g2c-export-btn accent" id="g2c-btn-download" style="margin-bottom:0">' +
         '<div class="g2c-btn-icon">' + ico("download") + '</div>' +
-        '<div class="g2c-btn-text"><span>Download ' + count + ' conversations</span>' +
+        '<div class="g2c-btn-text"><span>Download ' + chatCount(count) + '</span>' +
           '<div class="g2c-btn-sub">' + G2C.estimateTime(count) + '</div></div></button>');
 
     // Wire filter events
@@ -481,14 +497,18 @@
     });
   }
 
+  function chatCount(n) {
+    return n.toLocaleString() + (n === 1 ? " conversation" : " conversations");
+  }
+
   function updateFilterCount() {
     var filtered = getFilteredConversations();
     var summary = document.getElementById("g2c-filter-summary");
-    if (summary) summary.textContent = filtered.length + " conversations selected";
+    if (summary) summary.textContent = chatCount(filtered.length) + " selected";
     var dlBtn = document.getElementById("g2c-btn-download");
     if (dlBtn) {
       var text = dlBtn.querySelector(".g2c-btn-text span");
-      if (text) text.textContent = "Download " + filtered.length + " conversations";
+      if (text) text.textContent = "Download " + chatCount(filtered.length);
       var sub = dlBtn.querySelector(".g2c-btn-sub");
       if (sub) sub.textContent = G2C.estimateTime(filtered.length);
     }
@@ -496,6 +516,7 @@
 
   // ── Download ──
   async function doDownload() {
+    if (currentDownload) return;
     var toDownload = getFilteredConversations();
     if (toDownload.length === 0) { alert("No conversations selected."); return; }
 
@@ -505,14 +526,16 @@
     }
     // Never hand back an empty file: say so when everything selected was exported before.
     var fresh = 0;
-    for (var fi = 0; fi < toDownload.length; fi++) if (!skipIds || !skipIds[toDownload[fi].id]) fresh++;
+    for (var fi = 0; fi < toDownload.length; fi++) if (!G2C.alreadySaved(toDownload[fi], skipIds, settings)) fresh++;
     if (fresh === 0) {
-      if (!confirm("All " + toDownload.length + " selected conversations were already exported, so there is nothing new to download.\n\nDownload them again anyway?")) return;
+      if (!confirm("All " + toDownload.length + " selected conversations were unchanged since your last confirmed save.\n\nDownload them again anyway?")) return;
       skipIds = {};
     } else if (fresh < toDownload.length) {
-      addLog((toDownload.length - fresh) + " already exported, skipped. Downloading " + fresh + " new. (Turn off Auto-increment in Settings to get all.)");
+      addLog((toDownload.length - fresh) + " unchanged chats skipped. Preparing " + fresh + " new or updated chats. Turn off skipping in Settings for a full export.");
     }
 
+    if (currentDownload) return;
+    currentDownload = new AbortController();
     showArea("download");
     setHTML(document.getElementById("g2c-download-area"), '<div style="text-align:center;padding:16px 0 8px">' +
         '<span style="font-size:28px;font-weight:700;color:#6fe08a" id="g2c-dl-done">0</span>' +
@@ -522,13 +545,17 @@
       '<div style="margin:10px 0"><div class="g2c-progress-bar"><div class="g2c-progress-fill" id="g2c-dl-fill"></div></div>' +
       '<div class="g2c-progress-pct" id="g2c-dl-pct">0%</div></div>' +
       '<div class="g2c-dl-remaining" id="g2c-dl-remaining"></div>' +
-      '<div class="g2c-dl-mode">BATCH MODE · 10 AT A TIME</div>');
+      '<button class="g2c-btn-danger" id="g2c-stop">Cancel export</button>');
+    document.getElementById("g2c-stop").addEventListener("click", function() {
+      if (currentDownload) currentDownload.abort();
+    });
 
     try {
       var result = await G2C.downloadConversations(toDownload, skipIds, function(done, total, title, startTime) {
         var pct = Math.round(done / total * 100);
         var el = function(id) { return document.getElementById(id); };
         if (el("g2c-dl-done")) el("g2c-dl-done").textContent = done;
+        if (el("g2c-dl-total")) el("g2c-dl-total").textContent = " / " + total;
         if (el("g2c-dl-title")) el("g2c-dl-title").textContent = title;
         if (el("g2c-dl-fill")) el("g2c-dl-fill").style.width = pct + "%";
         if (el("g2c-dl-pct")) el("g2c-dl-pct").textContent = pct + "%";
@@ -537,7 +564,7 @@
           var remaining = Math.round(secPerItem * (total - done));
           el("g2c-dl-remaining").textContent = remaining < 60 ? "~" + remaining + "s remaining" : "~" + Math.round(remaining / 60) + "m remaining";
         }
-      }, { includeBranches: settings.includeBranches !== false, includeThinking: settings.includeThinking !== false });
+      }, { signal: currentDownload.signal, includeBranches: settings.includeBranches !== false, includeThinking: settings.includeThinking !== false });
 
       showComplete(result);
 
@@ -546,14 +573,20 @@
         try {
           browser.runtime.sendMessage({
             type: "notify",
-            title: "Export Complete!",
-            message: result.success + " conversations exported (" + result.size + ")" +
+            title: "Check your download",
+            message: chatCount(result.success) + " prepared (" + result.size + ")" +
               (result.errors > 0 ? " — " + result.errors + " errors" : "")
           });
         } catch (e) {}
       }
     } catch (e) {
-      addLog("Download failed: " + e.message, "error");
+      showArea("filter");
+      var message = e.name === "AbortError" ? "Cancelled. Export history is unchanged." : "Download failed. " + e.message;
+      addLog(message, "error");
+      var summary = document.getElementById("g2c-filter-summary");
+      if (summary) summary.textContent = message;
+    } finally {
+      currentDownload = null;
     }
   }
 
@@ -584,11 +617,17 @@
     var hasWarn = result.warnings && result.warnings.length > 0;
     setHTML(area, '<div class="g2c-complete">' +
         '<div class="g2c-complete-icon">' + ico(result.errors > 0 || hasWarn ? 'warn' : 'check', 34) + '</div>' +
-        '<div class="g2c-complete-title">' + (result.errors > 0 ? 'Export complete, with errors' : hasWarn ? 'Export complete, with warnings' : 'Export complete') + '</div>' +
-        '<div class="g2c-complete-sub">' + result.success + ' conversations · ' + esc(result.size) + ' · ' + esc(result.elapsed) + '</div>' +
+        '<div class="g2c-complete-title">' + (result.errors > 0 ? 'Check incomplete chats' : hasWarn ? 'Review export warnings' : 'Check your download') + '</div>' +
+        '<div class="g2c-complete-sub">' + chatCount(result.success) + ' · ' + esc(result.size) + ' · ' + esc(result.elapsed) + '</div>' +
         branchHtml +
         errorHtml +
         warningsHtml(result.warnings) +
+      '</div>' +
+      '<div style="padding:10px 0">' +
+        (result.success ? '<button class="g2c-export-btn accent" id="g2c-confirm-save">I saved the file</button>' +
+        '<div class="g2c-btn-sub" role="status" id="g2c-save-status">Confirm after checking Downloads to update history. Only readable, verified chats count.</div>' : '') +
+        '<button class="g2c-export-btn" id="g2c-redownload">Download again</button>' +
+        '<button class="g2c-export-btn" id="g2c-reselect">Return to selection</button>' +
       '</div>' +
       '<div class="g2c-whatsnext">' +
         '<div class="g2c-whatsnext-title">What\'s next?</div>' +
@@ -596,8 +635,28 @@
           '<span style="color:#a39f94">Open the <a href="https://gpt2claude.com/viewer" target="_blank" rel="noopener noreferrer">Conversation Viewer</a> to explore your chats.</span></div>' +
         '<div class="g2c-whatsnext-item"><span class="g2c-next-head">Import to Claude</span> ' +
           '<span class="g2c-tag">RECOMMENDED</span><br>' +
-          '<span style="color:#a39f94">Follow the <a href="https://gpt2claude.com/#importing" target="_blank" rel="noopener noreferrer">import guide</a>.</span></div>' +
+          '<span style="color:#a39f94">Follow the <a href="https://gpt2claude.com/#import" target="_blank" rel="noopener noreferrer">import guide</a>.</span></div>' +
       '</div>');
+    area.querySelector("#g2c-redownload").addEventListener("click", result.downloadAgain);
+    area.querySelector("#g2c-reselect").addEventListener("click", function() {
+      showArea("filter");
+      area.replaceChildren();
+    });
+    var save = area.querySelector("#g2c-confirm-save");
+    if (save) save.addEventListener("click", async function() {
+      if (save.disabled) return;
+      save.disabled = true;
+      var status = area.querySelector("#g2c-save-status");
+      try {
+        await result.confirmSaved();
+        save.textContent = "Saved to history";
+        status.textContent = "Unchanged chats with a known revision can be skipped next time.";
+        refreshStats();
+      } catch (error) {
+        status.textContent = "Could not update history. You can retry safely.";
+        save.disabled = false;
+      }
+    });
   }
 
   async function doExportAll() {

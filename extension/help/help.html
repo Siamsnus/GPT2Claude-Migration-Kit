@@ -37,7 +37,7 @@
 <main>
 
 <h1>GPT<span class="arrow">&gt;&gt;</span>CLAUDE</h1>
-<p class="subtitle">Migration Kit v3.0.0 · Browser extension · Help</p>
+<p class="subtitle">Migration Kit v3.0.2 · Browser extension · Help</p>
 
 <h2>Getting started</h2>
 
@@ -48,24 +48,24 @@
 <div class="step"><span class="step-num">3</span><div><div class="step-title">Choose what to export</div>
   <p>Each tile is one export. Conversations, Library files and images scan first, then let you choose what to download.</p></div></div>
 <div class="step"><span class="step-num">4</span><div><div class="step-title">Import to Claude</div>
-  <p>Upload the exported files to <a href="https://claude.ai" target="_blank" rel="noopener noreferrer">claude.ai</a>. See the import section below.</p></div></div>
+  <p>Review the files locally. Share selected information with Claude only when you are ready.</p></div></div>
 
 <h2>What you can export</h2>
 
 <h3>Memories</h3>
-<p>Every fact ChatGPT saved about you. Active and older memories are tagged, and memories that belong to a project are marked. Saved as <code>chatgpt_memories.md</code>.</p>
+<p>Available memories are sorted by their latest known date. Entries with no usable date appear last. Older memories and memories that belong to a project are marked. Some memories go back years and may no longer be true, so check the old ones before you import them. Saved as <code>chatgpt_memories.md</code>.</p>
 
 <h3>Conversations</h3>
-<p>Every chat: main list, archived, project and shared, with timestamps and models. The tool scans first, then you filter by title or model. Saved as <code>chatgpt_all_conversations.json</code>. The file also holds:</p>
+<p>Scan the main list, projects, shared chats and the archive. Availability depends on the account. The tool scans first, then you filter by title or model. Saved as <code>chatgpt_all_conversations.json</code>. Look for these details when available.</p>
 <ul>
-  <li><strong>Regenerated replies and edited branches</strong>, in full, not only the version you ended on.</li>
+  <li><strong>Regenerated replies and edited branches</strong> when included in the response.</li>
   <li><strong>Reasoning summaries</strong> from thinking models.</li>
   <li><strong>Attachments and sources</strong>: which files each message had, and the links behind citations.</li>
   <li><strong>Warnings</strong>, if anything could not be read, so you know when an export may be incomplete.</li>
 </ul>
 
 <h3>Instructions</h3>
-<p>Your custom instructions and scheduled tasks. Saved as <code>chatgpt_instructions.json</code>. The file says so plainly if you never set any. ChatGPT's own account and model details are left out unless you turn them on in Settings; they then go to a separate file with your email removed.</p>
+<p>Your custom instructions and scheduled tasks. Saved as <code>chatgpt_instructions.json</code>. The file says so plainly if you never set any. Account details require an explicit opt-in. The separate file can contain personal identifiers. Keep it private.</p>
 
 <h3>Library files</h3>
 <p>Files stored in your ChatGPT Library. After the scan you can limit the download by type, size, date or name. Saved as one or more zip files with an index. A connected cloud drive is not included.</p>
@@ -75,50 +75,44 @@
 
 <h2>Features</h2>
 
-<h3>Incremental export <span class="badge">automatic</span></h3>
-<p>The extension remembers which conversations were exported and skips them next time. If everything you selected was exported before, it asks whether to download again. Turn this off in Settings.</p>
+<h3>Confirm your download</h3>
+<p>Check that your conversation file appears in Downloads. Select <strong>I saved the file</strong> to update local history. If you cancelled the browser download, choose <strong>Download again</strong>. Cancelling an export leaves history unchanged.</p>
+<p>Later exports can skip unchanged chats with a known revision for that account and the same branch and reasoning settings. Unverified chats, older history without revisions and chats with unknown dates are eligible again. Turn off skipping for a full export.</p>
 
 <h3>Project discovery</h3>
 <p>Projects are read from ChatGPT's own project list, with two fallbacks. If that list cannot be read, the panel shows a warning instead of quietly exporting less.</p>
 
 <h3>Batch download and recovery</h3>
-<p>Conversations download 10 at a time. Anything missing or cut short is fetched again one by one.</p>
+<p>Conversations download 10 at a time. The kit retries missing records individually. Check errors and warnings. After repeated rate limits, wait and retry later.</p>
 
 <h3>History</h3>
-<p>The History tab shows your last 20 exports. It is stored only in your browser.</p>
+<p>The History tab shows your last 20 confirmed exports. The separate list of saved revisions persists until you clear history in Settings. It is stored only in your browser.</p>
 
 <h3>Settings</h3>
 <ul>
-  <li><strong>Auto-increment</strong>: skip conversations already exported.</li>
+  <li><strong>Skip unchanged chats</strong> uses confirmed saves only.</li>
   <li><strong>Include archived / shared</strong>: add those lists to the scan.</li>
   <li><strong>Include regenerated replies and edited branches</strong>.</li>
   <li><strong>Include the model's reasoning summaries</strong>.</li>
-  <li><strong>Also save ChatGPT account and model details</strong>: off by default.</li>
+  <li><strong>Include a separate private account file</strong> is off by default.</li>
   <li><strong>Notifications</strong>: a browser notification when a long export finishes.</li>
 </ul>
 
 <h3>Debug tab</h3>
-<p>For when something looks wrong. "Run API check" tests each ChatGPT call the tool relies on. "Download diagnostic report" saves what the tool recorded in this session: endpoint names, status codes, timings, counts and field names. It never contains chat text, titles, project names, file names, links or tokens. Nothing is sent anywhere; you decide whether to attach the file to a bug report.</p>
+<p>Use <strong>Preview diagnostic report</strong> to inspect a summary of request categories, statuses, timings and counts. Save only the reviewed summary. Never post a raw conversation, account file, export archive or unreviewed log to a public issue.</p>
 
-<h2>Importing to Claude</h2>
-
-<h3>1. Memories first</h3>
-<p>Upload <code>chatgpt_memories.md</code> with:</p>
-<p><em>"I just migrated from ChatGPT. This file contains the facts and memories ChatGPT had stored about me. Please read every item carefully and remember these facts about me."</em></p>
-
-<h3>2. Instructions</h3>
-<p>If you had custom instructions, paste them into Claude's personal preferences or a Project's instructions, or upload <code>chatgpt_instructions.json</code> with:</p>
-<p><em>"These are my custom instructions from ChatGPT. Please adapt how you answer me to match them."</em></p>
-
-<h3>3. Conversations</h3>
-<p>Upload <code>chatgpt_all_conversations.json</code> with:</p>
-<p><em>"This is my ChatGPT conversation history. Please summarise the key projects, decisions and personal context, and anything time-sensitive."</em></p>
-<p>Large files: export in smaller sets using the title filter, or zip the file first.</p>
+<h2>Using your files with Claude</h2>
+<ol>
+  <li>Review <code>chatgpt_memories.md</code>. Remove sensitive or outdated details and follow <a href="https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude">Claude’s memory import guide</a>.</li>
+  <li>Paste selected preferences into Claude’s settings or a project’s instructions.</li>
+  <li>Choose relevant conversations using the offline viewer. Share selected excerpts for context. Check what Claude actually retained.</li>
+</ol>
+<p>The kit does not recreate a chat history in Claude. Keep your original files.</p>
 
 <h2>FAQ</h2>
 
 <div class="faq-q">Is my data sent anywhere?</div>
-<div class="faq-a">No. The extension runs in your browser and talks only to chatgpt.com, using the same calls the ChatGPT page makes. It collects nothing and has no server.</div>
+<div class="faq-a">The extension reads data using your signed-in ChatGPT session. Files can come from provider storage. The kit saves exports locally. You decide which files to share.</div>
 
 <div class="faq-q">How long does an export take?</div>
 <div class="faq-a">Memories and instructions take seconds. Conversations: a few hundred take 2 to 3 minutes, 3,000 or more about 25 minutes. Library files and images depend on their size.</div>
@@ -133,7 +127,7 @@
 <div class="faq-a">OpenAI's terms restrict automated extraction, and this tool does call ChatGPT's interfaces from a script. It only reads your own data. Read <a href="https://openai.com/policies/row-terms-of-use/" target="_blank" rel="noopener noreferrer">OpenAI's terms</a> and decide for yourself.</div>
 
 <div class="faq-q">What if something stops working?</div>
-<div class="faq-a">The tool relies on undocumented interfaces that can change. Run the API check on the Debug tab, then report it on <a href="https://github.com/siamsnus/GPT2Claude-Migration-Kit/issues" target="_blank" rel="noopener noreferrer">GitHub</a> with the diagnostic report.</div>
+<div class="faq-a">Run the API check on the Debug tab. Describe the issue on <a href="https://github.com/siamsnus/GPT2Claude-Migration-Kit/issues" target="_blank" rel="noopener noreferrer">GitHub</a> without including private information.</div>
 
 <h2>Companion tools</h2>
 

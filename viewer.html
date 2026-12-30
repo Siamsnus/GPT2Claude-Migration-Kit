@@ -288,7 +288,7 @@
   <!-- INITIAL DROP ZONE -->
   <div class="drop-zone" id="drop-zone">
     <div class="drop-zone-inner">
-      <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Export viewer v3.0</div></div>
+      <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Export viewer v3.0.2</div></div>
       <div class="dz-body">
         <h1>Read your ChatGPT export</h1>
         <p style="margin-bottom:0;">Drop your exported files here, or choose them. Everything stays on this computer.</p>
@@ -299,7 +299,7 @@
         </div>
         <button class="file-btn" type="button" onclick="document.getElementById('file-input').click()">Choose files</button>
         <input type="file" id="file-input" accept=".json,.md,.txt" multiple style="display:none">
-        <p style="font-size:0.82rem;color:var(--text-faint);margin:14px 0 0;">Several files at once is fine. Also opens ChatGPT's official export.</p>
+        <p style="font-size:0.82rem;color:var(--text-faint);margin:14px 0 0;">Load several files together. Matching chat IDs are merged, keeping the latest readable version.</p>
       </div>
       <div class="dz-foot"><span>Nothing is uploaded</span><span><a href="https://gpt2claude.com">Get the export tool</a> · <a href="viewer.html" download>Save for offline use</a></span></div>
     </div>
@@ -352,6 +352,7 @@
           <input type="text" class="search-box" id="memory-search" placeholder="Search memories" aria-label="Search memories">
         </div>
       </div>
+      <div id="memory-controls" style="display:none;padding:8px 20px;border-bottom:1px solid var(--border);"></div>
       <div class="memory-stats" id="memory-stats"></div>
       <div class="memory-list" id="memory-list" style="padding:12px 16px;">
         <div style="color:var(--text-faint);font-size:0.85rem;padding:20px;text-align:center;">Drop a <strong>chatgpt_memories.md</strong> file to view your memories.</div>
@@ -370,7 +371,12 @@
       <button class="add-more-btn" onclick="document.getElementById('file-input-more').click()">+ Load more files</button>
       <input type="file" id="file-input-more" accept=".json,.md,.txt" multiple style="display:none">
     </div>
-    <div class="viewer-footer" id="viewer-footer">Viewer v3.0</div>
+    <div class="viewer-footer" style="display:flex;justify-content:space-evenly;gap:10px">
+      <a href="https://gpt2claude.com/" style="color:var(--accent)">Export tool</a>
+      <a href="viewer.html" download style="color:var(--accent)">Save viewer</a>
+      <button id="clear-view" style="font:inherit;color:inherit;background:none;border:0;cursor:pointer">Start over</button>
+    </div>
+    <div class="viewer-footer" id="viewer-footer">Viewer v3.0.2</div>
   </div>
 
   <!-- MAIN CONTENT (hidden until file loaded) -->
@@ -465,6 +471,7 @@ dropZone.addEventListener("drop", function(e) {
 });
 fileInput.addEventListener("change", function() {
   if (fileInput.files.length) loadFiles(fileInput.files);
+  fileInput.value = "";
 });
 
 // "Load more files" button inside sidebar
@@ -483,49 +490,32 @@ document.addEventListener("DOMContentLoaded", function() {
   });
 });
 
+var readQueue = Promise.resolve();
+var nextChatKey = 0;
+document.getElementById("clear-view").addEventListener("click", function() {
+  if (confirm("Clear the viewer and choose new files? Your saved files stay on disk.")) location.reload();
+});
+
 function loadFiles(fileList) {
-  for (var i = 0; i < fileList.length; i++) {
-    loadFile(fileList[i]);
-  }
-}
-
-function loadFile(file) {
-  var ext = file.name.split(".").pop().toLowerCase();
-  if (ext !== "json" && ext !== "md" && ext !== "txt") {
-    alert("Unsupported file type: ." + ext + "\nPlease use .json, .md, or .txt files.");
-    return;
-  }
-
-  // Show loading state
-  if (dropZone.style.display !== "none") {
-    var sizeMB = (file.size / 1024 / 1024).toFixed(1);
-    dropZone.innerHTML = '<div class="loading"><div class="spinner"></div>' +
-      '<div style="margin-top:12px;font-size:0.95rem;font-weight:600;">Loading ' + escHtml(file.name) + '</div>' +
-      '<div style="font-size:0.78rem;color:var(--text-faint);margin-top:4px;">' + sizeMB + ' MB</div>' +
-      '<div style="width:300px;margin:16px auto 0;"><div class="segbar"><div id="load-progress"></div></div>' +
-      '<div id="load-status" style="font-size:0.75rem;color:var(--text-dim);margin-top:8px;font-family:var(--mono);">Reading file...</div></div></div>';
-  }
-
-  var reader = new FileReader();
-  reader.onprogress = function(e) {
-    if (e.lengthComputable) {
-      var pct = Math.round((e.loaded / e.total) * 100);
-      var bar = document.getElementById("load-progress");
-      var status = document.getElementById("load-status");
-      if (bar) bar.style.width = pct + "%";
-      if (status) status.textContent = "Reading file... " + pct + "%";
-    }
-  };
-  reader.onload = function(e) {
-    var bar = document.getElementById("load-progress");
-    var status = document.getElementById("load-status");
-    if (bar) bar.style.width = "100%";
-    if (status) status.textContent = "Processing...";
-    setTimeout(function() {
-      processFile(file.name, e.target.result);
-    }, 50);
-  };
-  reader.readAsText(file);
+  // Snapshot the selection before the input is cleared. Preserve order across reads.
+  Array.from(fileList).forEach(function(file) {
+    readQueue = readQueue.then(async function() {
+      if (!/\.(json|md|txt)$/i.test(file.name)) {
+        alert("Choose a .json, .md or .txt file.");
+        return;
+      }
+      var button = document.querySelector(".file-btn");
+      button.textContent = "Reading file…";
+      try {
+        var text = await file.text();
+        processFile(file.name, text);
+      } catch (_) {
+        alert("Could not read this export. Check its format and choose the file again.");
+      } finally {
+        button.textContent = "Choose files";
+      }
+    });
+  });
 }
 
 function detectFileType(filename, content) {
@@ -562,13 +552,9 @@ function detectFileType(filename, content) {
     // Instructions fallback: has tool/export_date but small
     if (data.data && Object.keys(data.data).length > 0 && !data.conversations) return "instructions";
 
-    // Default to conversations for arrays
-    if (Array.isArray(data)) return "conversations";
-
-    return "conversations";
+    return "unsupported:Unrecognized export. Choose a conversation, instructions or memory export.";
   } catch (e) {
-    // Not valid JSON — treat as memories text
-    return "memories";
+    return "unsupported:Invalid JSON. Check that the file downloaded completely.";
   }
 }
 
@@ -576,7 +562,6 @@ function processFile(filename, content) {
   var type = detectFileType(filename, content);
   if (type.indexOf("unsupported:") === 0) {
     alert(filename + "\n\n" + type.substring(12));
-    if (!conversations.length && !memories.length && !instructionsData) location.reload();
     return;
   }
 
@@ -587,8 +572,7 @@ function processFile(filename, content) {
     processInstructions(content);
     showUI("instructions");
   } else {
-    processConversations(content);
-    showUI("conversations");
+    if (processConversations(content)) showUI("conversations");
   }
 }
 
@@ -632,7 +616,13 @@ function processConversations(content) {
   // Check if this is a raw ChatGPT official export (has mapping = can extract branches directly)
   var isRawExport = raw.length > 0 && raw[0].mapping;
 
-  conversations = raw.map(function(c, idx) {
+  if (!raw.length || !raw.every(function(c) {
+    return c && typeof c === "object" && (Array.isArray(c.messages) || c.mapping || c.error);
+  })) {
+    alert("No valid conversation list found. Your current view is unchanged.");
+    return false;
+  }
+  var incoming = raw.map(function(c, idx) {
     var msgs;
     var hasBranches = false;
 
@@ -682,25 +672,42 @@ function processConversations(content) {
     if (!updateTime) updateTime = createTime;
 
     return {
-      id: c.id || c.conversation_id || Math.random().toString(36).substr(2),
-      title: c.title || "Untitled",
+      id: "chat-" + (++nextChatKey),
+      sourceId: typeof (c.id || c.conversation_id) === "string" ? (c.id || c.conversation_id) : null,
+      incomplete: !!c.error || !msgs.length,
+      title: String(c.title || "Untitled"),
       create_time: createTime, update_time: updateTime, _index: idx,
       model: c.model || c.default_model_slug || extractModel(c),
       models_used: getModelsUsed(msgs),
       project: c.project || null,
       hasBranches: hasBranches,
-      messageCount: c.message_count || msgs.length,
+      messageCount: msgs.length,
       messages: msgs
     };
   });
 
-  var withErrors = conversations.filter(function(c) { return c.messageCount === 0; }).length;
+  // External IDs are map keys only. No file-supplied ID enters markup or script.
+  var merged = new Map();
+  conversations.concat(incoming).forEach(function(chat) {
+    var key = chat.sourceId || chat;
+    var prev = merged.get(key);
+    if (!prev || (prev.incomplete !== chat.incomplete ? prev.incomplete :
+        chat.update_time > prev.update_time ||
+        (chat.update_time === prev.update_time && chat.messageCount >= prev.messageCount))) merged.set(key, chat);
+  });
+  conversations = Array.from(merged.values());
+  conversations.forEach(function(chat, i) { chat._index = i; });
+  currentConvId = null;
+  currentModelFilter = "";
+  clearTimeout(searchTimeout);
+  document.getElementById("search-box").value = "";
+  var withErrors = conversations.filter(function(c) { return c.incomplete; }).length;
   var totalMsgs = conversations.reduce(function(sum, c) { return sum + c.messageCount; }, 0);
   var branchedCount = conversations.filter(function(c) { return c.hasBranches; }).length;
   document.getElementById("sidebar-stats").innerHTML = '<div class="statgrid">' +
     '<div class="statcell"><span>Chats</span><b>' + conversations.length.toLocaleString() + '</b></div>' +
     '<div class="statcell"><span>Messages</span><b>' + totalMsgs.toLocaleString() + '</b></div>' +
-    '<div class="statcell"><span>' + (withErrors > 0 ? 'Empty' : 'Branched') + '</span><b>' + (withErrors > 0 ? withErrors : branchedCount).toLocaleString() + '</b></div></div>';
+    '<div class="statcell"><span>' + (withErrors > 0 ? 'Incomplete' : 'Branched') + '</span><b>' + (withErrors > 0 ? withErrors : branchedCount).toLocaleString() + '</b></div></div>';
 
   // Show banner for old exports without branch data
   if (exportFormatVersion < 3 && !isRawExport) {
@@ -710,23 +717,58 @@ function processConversations(content) {
 
   // Update version footer
   if (data.tool) {
-    document.getElementById("viewer-footer").textContent = "Viewer v3.0 · Export: " + data.tool;
+    document.getElementById("viewer-footer").textContent = "Viewer v3.0.2 · Export: " + data.tool;
   }
 
   renderConversationList();
-  setupSearch();
-  setupSort();
+  if (!loadedTypes.conversations) { setupSearch(); setupSort(); }
   setupModelFilter();
   loadedTypes.conversations = true;
+  return true;
 }
 
 // ===== PROCESS MEMORIES =====
+// Each memory: { n, text, saved, updated, older, project }. Dates are "YYYY-MM-DD" or "".
+var memoryView = { sort: "file", age: "" };
+
+function parseMemoryMeta(text) {
+  var o = { text: text, saved: "", updated: "", older: false, project: false };
+  // Format 2 (kit 3.0.1 and later): "[saved 2024-01-05 | updated 2025-02-01 | older/less relevant | project memory] text"
+  var m = o.text.match(/^\[([^\]\n]{1,120})\]\s?/);
+  if (m) {
+    var parts = m[1].split(/\s*\|\s*/), ok = parts.length > 0, t = {};
+    for (var i = 0; i < parts.length; i++) {
+      var d = parts[i].match(/^(saved|updated) (\d{4}-\d{2}-\d{2})$/);
+      if (d) t[d[1]] = d[2];
+      else if (parts[i] === "older/less relevant") t.older = true;
+      else if (parts[i] === "project memory") t.project = true;
+      else ok = false;
+    }
+    if (ok) { o.text = o.text.slice(m[0].length); o.saved = t.saved || ""; o.updated = t.updated || ""; o.older = !!t.older; o.project = !!t.project; }
+  }
+  // Older exports put the tags after the text
+  var tail = /\s*\[(older\/less relevant|project memory)\]\s*$/, tm;
+  while ((tm = o.text.match(tail))) {
+    if (tm[1] === "project memory") o.project = true; else o.older = true;
+    o.text = o.text.replace(tail, "");
+  }
+  return o;
+}
+
 function processMemories(content) {
   memories = [];
   var lines = content.split(/\r?\n/);
+  var format2 = lines.slice(0, 12).some(function(l) { return /^#\s*Format:\s*2\s*$/.test(l); });
   var numbered = lines.some(function(l) { return /^1\.\s/.test(l); });
   var cur = null, expect = 1;
-  var push = function() { if (cur !== null && cur.trim()) memories.push(cur.replace(/\s+$/, "")); cur = null; };
+  var push = function() {
+    if (cur !== null && cur.trim()) {
+      var o = parseMemoryMeta(cur.replace(/\s+$/, ""));
+      o.n = memories.length + 1;
+      memories.push(o);
+    }
+    cur = null;
+  };
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i].replace(/\s+$/, "");
     if (numbered) {
@@ -734,28 +776,70 @@ function processMemories(content) {
       // memory above it, so lists and headings inside one memory stay together.
       var m = line.match(/^(\d+)\.\s+(.*)$/);
       if (m && Number(m[1]) === expect) { push(); cur = m[2]; expect++; }
-      else if (cur !== null) cur += "\n" + line;
+      // Format 2 indents the later lines of a memory by three spaces
+      else if (cur !== null) cur += "\n" + (format2 ? line.replace(/^ {1,3}/, "") : line);
       // lines before the first memory are the file header
     } else {
       var t = line.trim();
-      if (t && t.charAt(0) !== "#") memories.push(t);
+      if (t && t.charAt(0) !== "#") { cur = t; push(); }
     }
   }
   push();
 
-  document.getElementById("memory-stats").textContent = memories.length + " memories";
+  memoryView = { sort: "file", age: "" };
+  setupMemoryControls();
   renderMemoryList();
   setupMemorySearch();
   loadedTypes.memories = true;
 }
 
-// Tags the export adds to a memory, shown as small labels
-function memoryHtml(text, filter) {
+function memoryLatest(m) { return m.updated || m.saved || ""; }
+
+function memoryAgeText(m) {
+  var d = memoryLatest(m);
+  if (!d) return "";
+  var months = Math.floor((Date.now() - new Date(d + "T00:00:00Z").getTime()) / (30.44 * 86400000));
+  if (months < 1) return "this month";
+  if (months < 12) return months + (months === 1 ? " month ago" : " months ago");
+  var y = Math.floor(months / 12);
+  return y + (y === 1 ? " year ago" : " years ago");
+}
+
+// The memories to show, after search, age filter and sort
+function visibleMemories(filter) {
+  var f = filter ? filter.toLowerCase() : "";
+  var cut = "";
+  if (memoryView.age) {
+    var c = new Date(); c.setUTCMonth(c.getUTCMonth() - Math.abs(Number(memoryView.age)));
+    cut = c.toISOString().slice(0, 10);
+  }
+  var out = memories.filter(function(m) {
+    if (f && m.text.toLowerCase().indexOf(f) === -1) return false;
+    if (cut) {
+      var d = memoryLatest(m);
+      if (!d) return false;
+      if (Number(memoryView.age) > 0 ? d >= cut : d < cut) return false;
+    }
+    return true;
+  });
+  if (memoryView.sort !== "file") {
+    var dir = memoryView.sort === "oldest" ? 1 : -1;
+    out = out.slice().sort(function(a, b) {
+      var da = memoryLatest(a), db = memoryLatest(b);
+      if (!da || !db) return da ? -1 : db ? 1 : a.n - b.n; // undated last
+      return da === db ? a.n - b.n : (da < db ? -dir : dir);
+    });
+  }
+  return out;
+}
+
+function memoryHtml(m, filter) {
   var tags = "";
-  var body = text;
-  if (/\s*\[older\/less relevant\]\s*$/.test(body)) { body = body.replace(/\s*\[older\/less relevant\]\s*$/, ""); tags += '<span class="hidden-mark">older</span>'; }
-  if (/^\[project memory\]\s*/.test(body)) { body = body.replace(/^\[project memory\]\s*/, ""); tags += '<span class="hidden-mark">project</span>'; }
-  var html = escHtml(body);
+  if (m.saved) tags += '<span class="hidden-mark" title="' + escHtml(memoryAgeText(m)) + '">saved ' + escHtml(m.saved) + '</span>';
+  if (m.updated && m.updated !== m.saved) tags += '<span class="hidden-mark"' + (m.saved ? '' : ' title="' + escHtml(memoryAgeText(m)) + '"') + '>updated ' + escHtml(m.updated) + '</span>';
+  if (m.older) tags += '<span class="hidden-mark">older</span>';
+  if (m.project) tags += '<span class="hidden-mark">project</span>';
+  var html = escHtml(m.text);
   if (filter) {
     var re = new RegExp("(" + escRegExp(escHtml(filter)) + ")", "gi");
     html = html.replace(re, '<mark style="background:var(--accent-dim);color:var(--accent);padding:0 2px;">$1</mark>');
@@ -763,31 +847,71 @@ function memoryHtml(text, filter) {
   return { html: html, tags: tags };
 }
 
-function renderMemoryList(filter) {
-  var list = document.getElementById("memory-list");
-  var html = "";
-  var f = filter ? filter.toLowerCase() : "";
-  var shown = 0;
-
-  for (var i = 0; i < memories.length; i++) {
-    if (f && memories[i].toLowerCase().indexOf(f) === -1) continue;
-    shown++;
-    var mh = memoryHtml(memories[i], f ? filter : "");
-    html += '<div class="memory-item"><div class="memory-num">#' + (i + 1) + mh.tags + '</div><div style="white-space:pre-line;">' + mh.html + '</div></div>';
-  }
-
-  if (!html) html = '<div style="color:var(--text-faint);font-size:0.85rem;padding:20px;text-align:center;">No memories found' + (f ? ' matching "' + escHtml(filter) + '"' : '') + '.</div>';
-  if (f) document.getElementById("memory-stats").textContent = shown + " / " + memories.length + " memories";
-  else document.getElementById("memory-stats").textContent = memories.length + " memories";
-  list.innerHTML = html;
+function memoryCards(list, filter) {
+  return list.map(function(m) {
+    var mh = memoryHtml(m, filter);
+    return '<div class="memory-item"><div class="memory-num">#' + m.n + mh.tags + '</div><div style="white-space:pre-line;">' + mh.html + '</div></div>';
+  }).join("");
 }
 
+function memoryFilterText() {
+  var box = document.getElementById("memory-search");
+  return box ? box.value.trim() : "";
+}
+
+function renderMemoryList(filter) {
+  if (filter === undefined) filter = memoryFilterText();
+  var list = document.getElementById("memory-list");
+  var vis = visibleMemories(filter);
+  var html = memoryCards(vis, filter);
+  if (!html) html = '<div style="color:var(--text-faint);font-size:0.85rem;padding:20px;text-align:center;">No memories found' + (filter ? ' matching "' + escHtml(filter) + '"' : '') + '.</div>';
+  document.getElementById("memory-stats").textContent = (vis.length !== memories.length ? vis.length + " / " : "") + memories.length + " memories";
+  list.innerHTML = html;
+  if (document.getElementById("memory-main").style.display === "flex") showMemoryMain();
+}
+
+function setupMemoryControls() {
+  var box = document.getElementById("memory-controls");
+  var dated = memories.filter(function(m) { return memoryLatest(m); });
+  if (!dated.length) { box.style.display = "none"; box.innerHTML = ""; return; }
+  var days = dated.map(function(m) { return m.saved || m.updated; }).sort();
+  var last = dated.map(memoryLatest).sort().pop();
+  box.style.display = "block";
+  box.innerHTML =
+    '<div class="sort-controls" style="padding:0 0 6px;border:0;">' +
+      '<button class="sort-btn active" data-msort="file">File order</button>' +
+      '<button class="sort-btn" data-msort="newest">Newest</button>' +
+      '<button class="sort-btn" data-msort="oldest">Oldest</button>' +
+    '</div>' +
+    '<select id="memory-age" aria-label="Filter memories by age" style="width:100%;padding:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius: 2px;color:var(--text);font-family:var(--mono);font-size:0.75rem;outline:none;cursor:pointer;">' +
+      '<option value="">All ages</option>' +
+      '<option value="-12">Last 12 months</option>' +
+      '<option value="12">Older than 1 year</option>' +
+      '<option value="24">Older than 2 years</option>' +
+      '<option value="36">Older than 3 years</option>' +
+    '</select>' +
+    '<div style="font-family:var(--mono);font-size:0.68rem;color:var(--text-faint);padding-top:6px;">Dated ' + escHtml(days[0]) + ' to ' + escHtml(last) +
+      (dated.length < memories.length ? ' · ' + (memories.length - dated.length) + ' undated' : '') + '</div>';
+  var btns = box.querySelectorAll("[data-msort]");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].addEventListener("click", function() {
+      for (var j = 0; j < btns.length; j++) btns[j].classList.remove("active");
+      this.classList.add("active");
+      memoryView.sort = this.getAttribute("data-msort");
+      renderMemoryList();
+    });
+  }
+  document.getElementById("memory-age").addEventListener("change", function() { memoryView.age = this.value; renderMemoryList(); });
+}
+
+var memorySearchReady = false;
 function setupMemorySearch() {
+  if (memorySearchReady) return;
+  memorySearchReady = true;
   var box = document.getElementById("memory-search");
   box.addEventListener("input", function() {
     clearTimeout(searchTimeout);
-    var q = box.value.trim();
-    searchTimeout = setTimeout(function() { renderMemoryList(q); }, 200);
+    searchTimeout = setTimeout(function() { renderMemoryList(); }, 200);
   });
 }
 
@@ -806,13 +930,15 @@ function showMemoryMain() {
   if (memories.length === 0) {
     mm.innerHTML = '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--text-faint);font-size:0.9rem;">Load a memories file (.md) to browse them here.</div>';
   } else {
+    var filter = memoryFilterText();
+    var vis = visibleMemories(filter);
+    var dated = memories.some(function(m) { return memoryLatest(m); });
     mm.innerHTML = '<div style="padding:28px;overflow-y:auto;flex:1;">' +
       '<h2 style="font-size:1.1rem;font-weight:700;margin-bottom:6px;">Your ChatGPT memories</h2>' +
-      '<p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:20px;">' + memories.length + ' facts ChatGPT memorized about you. Search and filter in the sidebar.</p>' +
-      '<div style="display:grid;gap:10px;">' + memories.map(function(m, i) {
-        return '<div style="background:var(--surface);border:1px solid var(--border);border-radius: 2px;padding:14px 16px;font-size:0.88rem;line-height:1.6;">' +
-          '<div style="font-family:var(--mono);font-size:0.7rem;color:var(--text-faint);margin-bottom:4px;">#' + (i+1) + memoryHtml(m, "").tags + '</div><div style="white-space:pre-line;">' + memoryHtml(m, "").html + '</div></div>';
-      }).join("") + '</div></div>';
+      '<p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:20px;">' +
+        (vis.length !== memories.length ? 'Showing ' + vis.length + ' of ' + memories.length : memories.length) + ' facts ChatGPT memorized about you. ' +
+        (dated ? 'Each one shows the date it was saved or last updated, and old ones may be out of date. Search, sort and filter by age in the sidebar.' : 'Search in the sidebar.') + '</p>' +
+      '<div style="display:grid;gap:10px;">' + (memoryCards(vis, filter) || '<div style="color:var(--text-faint);font-size:0.85rem;">Nothing matches.</div>') + '</div></div>';
   }
 }
 
@@ -1151,8 +1277,8 @@ function renderConversationList(filter) {
         }
       }
     }
-    html += '<div class="convo-item" data-id="' + c.id + '" onclick="openConversation(\'' + c.id + '\')">' +
-      '<div class="title">' + escHtml(c.title) + (c.hasBranches ? '<span class="branch-badge" title="Has other versions">ALT</span>' : '') + '</div>' +
+    html += '<div class="convo-item" tabindex="0" role="button" data-chat-key="' + c.id + '">' +
+      '<div class="title">' + escHtml(c.title) + (c.incomplete ? ' <span class="branch-badge">Incomplete</span>' : '') + (c.hasBranches ? '<span class="branch-badge" title="Has other versions">ALT</span>' : '') + '</div>' +
       '<div class="meta"><span>' + date + '</span><span>' + c.messageCount + ' msgs</span><span class="model">' + escHtml(c.models_used.length > 0 ? c.models_used.join(", ") : c.model) + '</span></div>' +
       (c.project ? '<div class="meta" style="margin-top:2px;"><span style="color:var(--green);">Project: ' + escHtml(c.project) + '</span></div>' : '') +
       (preview ? '<div class="preview">' + escHtml(preview) + '</div>' : '') +
@@ -1162,6 +1288,21 @@ function renderConversationList(filter) {
   if (!html) html = '<div style="padding:20px;color:var(--text-faint);font-size:0.85rem;">No conversations found.</div>';
   list.innerHTML = html;
 }
+
+// Activate by an internal key for both the sidebar and search results.
+["convo-list", "search-results"].forEach(function(name) {
+  var container = document.getElementById(name);
+  function activate(event) {
+    var row = event.target.closest("[data-chat-key]");
+    if (!row || !container.contains(row)) return;
+    event.preventDefault();
+    openConversation(row.dataset.chatKey);
+  }
+  container.addEventListener("click", activate);
+  container.addEventListener("keydown", function(event) {
+    if (event.key === "Enter" || event.key === " ") activate(event);
+  });
+});
 
 // ===== OPEN CONVERSATION =====
 function openConversation(id) {
@@ -1174,7 +1315,7 @@ function openConversation(id) {
   // Update sidebar active state
   var items = document.querySelectorAll(".convo-item");
   for (var i = 0; i < items.length; i++) {
-    items[i].classList.toggle("active", items[i].getAttribute("data-id") === id);
+    items[i].classList.toggle("active", items[i].dataset.chatKey === id);
   }
 
   // Header
@@ -1192,6 +1333,7 @@ function openConversation(id) {
   currentConvId = id;
   carouselSeq = 0;
   var html = "";
+  if (c.incomplete) html += '<p style="padding:16px;color:var(--accent)">This chat is incomplete. Retry the original export before relying on it.</p>';
   var hiddenCount = 0;
   for (var i = 0; i < c.messages.length; i++) {
     if (c.messages[i].hidden) hiddenCount++;
@@ -1274,10 +1416,10 @@ function runSearch(query) {
   for (var i = 0; i < results.length; i++) {
     var r = results[i];
     var snippetHtml = escHtml(r.snippet.replace(/\*\*|```|`/g, "")).replace("|||MARK|||", "<mark>").replace("|||/MARK|||", "</mark>");
-    html += '<div class="search-result" onclick="openConversation(\'' + r.convoId + '\')">' +
+    html += '<div class="search-result" tabindex="0" role="button" data-chat-key="' + r.convoId + '">' +
       '<div class="sr-title">' + escHtml(r.convoTitle) + '</div>' +
       '<div class="sr-match">' + snippetHtml + '</div>' +
-      '<div class="sr-meta">' + r.role + ' · ' + r.date + '</div>' +
+      '<div class="sr-meta">' + escHtml(r.role) + ' · ' + r.date + '</div>' +
       '</div>';
   }
 
@@ -1298,7 +1440,7 @@ function runSearch(query) {
 
 // ===== SORT =====
 function setupSort() {
-  var btns = document.querySelectorAll(".sort-btn");
+  var btns = document.querySelectorAll("#sort-controls .sort-btn");
   for (var i = 0; i < btns.length; i++) {
     btns[i].addEventListener("click", function() {
       currentSort = this.getAttribute("data-sort");
@@ -1330,7 +1472,7 @@ function setupModelFilter() {
     opt.textContent = sortedModels[i] + " (" + models[sortedModels[i]] + ")";
     select.appendChild(opt);
   }
-  select.addEventListener("change", function() {
+  if (!loadedTypes.conversations) select.addEventListener("change", function() {
     currentModelFilter = this.value;
     renderConversationList();
   });
@@ -1511,7 +1653,7 @@ document.addEventListener("keydown", function(e) {
 // ===== UTILS =====
 function escHtml(s) {
   if (!s) return "";
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function renderMarkdown(text) {
