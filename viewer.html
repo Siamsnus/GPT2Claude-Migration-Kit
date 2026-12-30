@@ -214,7 +214,7 @@
   .tab-btn:hover { background: none; color: var(--text); }
   .tab-btn.active { background: var(--accent); color: #131313; font-weight: 600; }
   .tab-btn.active .tab-badge { color: #3a2a00; }
-  .tab-btn.empty { opacity: 1; color: #7d796f; }
+  .tab-btn.empty { opacity: 1; color: #8f8b80; }
   .sidebar-stats, .memory-stats { padding: 12px 16px; }
   .statgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .statcell { background: #0c0c0c; border: 1px solid var(--border); padding: 8px 10px; min-width: 0; }
@@ -271,6 +271,14 @@
   .segbar { height: 14px; background: repeating-linear-gradient(90deg, #2a2822 0 12px, transparent 12px 15px); overflow: hidden; }
   .segbar > div { height: 100%; width: 0%; background: repeating-linear-gradient(90deg, var(--accent) 0 12px, transparent 12px 15px); transition: width .2s; }
   @media (max-width: 560px) { .dz-tiles { grid-template-columns: 1fr; } }
+  @media (max-width: 768px) {
+    .chat-header { flex-wrap: wrap; gap: 2px 8px; padding: 10px 14px; }
+    .chat-title { flex: 1 1 60%; min-width: 0; }
+    .chat-meta { flex: 1 1 100%; margin-left: 0; overflow: hidden; text-overflow: ellipsis; order: 3; }
+    .hid-toggle { margin-left: 0; order: 4; }
+    .chat-messages { padding: 16px 12px; }
+    .fold { margin-left: 0; }
+  }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -1248,7 +1256,7 @@ function runSearch(query) {
 
   for (var i = 0; i < results.length; i++) {
     var r = results[i];
-    var snippetHtml = escHtml(r.snippet).replace("|||MARK|||", "<mark>").replace("|||/MARK|||", "</mark>");
+    var snippetHtml = escHtml(r.snippet.replace(/\*\*|```|`/g, "")).replace("|||MARK|||", "<mark>").replace("|||/MARK|||", "</mark>");
     html += '<div class="search-result" onclick="openConversation(\'' + r.convoId + '\')">' +
       '<div class="sr-title">' + escHtml(r.convoTitle) + '</div>' +
       '<div class="sr-match">' + snippetHtml + '</div>' +
@@ -1510,7 +1518,8 @@ function renderMarkdown(text) {
   // Bold
   s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   // Italic
-  s = s.replace(/\*(.+?)\*/g, '<em>$1</em>');
+  // Italic: only *word* set off by spaces or punctuation, so 2*3*4 stays as typed
+  s = s.replace(/(^|[\s(\[])\*(?=\S)([^*\n]+?)\*(?=[\s)\].,!?:;]|$)/gm, function(m0, pre, body) { return /\s$/.test(body) ? m0 : pre + '<em>' + body + '</em>'; });
   // Lists (- or *)
   s = s.replace(/^[\-\*] (.+)$/gm, '<span style="display:block;padding-left:1.2em;text-indent:-0.8em;">• $1</span>');
   // Numbered lists
