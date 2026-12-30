@@ -1,3 +1,41 @@
+# v3.0.0 Changelog (30 Dec 2026)
+
+First release since April. ChatGPT changed several internal interfaces; the tool was rebuilt and tested against a live account (3,816 conversations, 126 Library files, 220 generated images).
+
+## Fixed
+
+- **Project discovery.** `/gizmos/discovery/mine` and `/projects` no longer work. Projects are now read from the sidebar list (`/gizmos/snorlax/sidebar`, paged), then from the conversation scan, then from page links. If the project list cannot be read, the panel shows a warning and the export file records it (issue #2).
+- **Regenerated replies and edited branches were mostly lost.** v2.7 kept only the first node of each alternate branch, which with thinking models is usually empty. Branches are now exported in full (`alternatives[].messages`, nested).
+- **Long replies were saved twice** (hidden fragments plus the merged message). Only the merged message is kept.
+- Old browsing messages no longer come out as raw JSON.
+- An export where everything was already exported no longer saves an empty file; it asks whether to download again.
+- The panel's own padding rules were being cancelled by its reset rule.
+
+## New
+
+- **Library files** as zip (about 400 MB per part) with an index; choose by type, size, date or name.
+- **Generated images** as zip with prompts; newest N, date range or search word.
+- **Reasoning summaries** as messages with `kind: "thinking"`.
+- Per message, when present: `attachments` (with `library_file_id` linking to the Library zip), `citations` (title and URL), `file_refs`, `hidden`, and `to` for messages the model sent to a tool.
+- **Scheduled tasks** in the instructions export. ChatGPT's own account, feature and model details moved to a separate optional file, off by default, with email and user id removed.
+- **Warnings** in the panel and in the export (`warnings`, `branch_summary`).
+- **Debug tab**: an API self-check and a one-click diagnostic report with no chat text, titles, names, links or tokens. Replaces `project_diagnostic.js`.
+- **Console script** (`gpt2claude-console.js`) for Chrome, Edge, Safari and any other browser, built from the extension source. Replaces the bookmarklet and `migrate.js`.
+- **Viewer 3.0**: full branch threads, reasoning, tool and hidden messages, attachments, sources, scheduled tasks. Markdown links are limited to http and https.
+- New look (Carbon amber) for the panel, popup, help page, viewer and site. System fonts only; nothing is loaded from the network.
+
+## Changed
+
+- Export `format_version` is 8. Older files still open in the viewer.
+- Firefox extension: minimum version 140; no `innerHTML` assignments; Mozilla's linter reports 0 errors, 0 warnings.
+- New settings: include branches, include reasoning summaries, also save account details.
+
+## Removed
+
+- `migrate.js` (bookmarklet and old console script) and `project_diagnostic.js`.
+
+---
+
 # v2.7 Changelog
 
 ## New Features

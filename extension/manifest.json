@@ -1,0 +1,67 @@
+{
+  "manifest_version": 2,
+  "name": "GPT2Claude Migration Kit",
+  "version": "3.0.0",
+  "description": "Export your ChatGPT memories, conversations, and custom instructions — and bring them to Claude.",
+  "homepage_url": "https://gpt2claude.com",
+  "author": "Siamsnus",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "storage",
+    "notifications"
+  ],
+  "browser_action": {
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    },
+    "default_title": "GPT→Claude Export",
+    "default_popup": "popup/popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://chatgpt.com/*",
+        "*://chat.openai.com/*"
+      ],
+      "js": [
+        "content/engine.js",
+        "content/panel.js"
+      ],
+      "css": [
+        "content/panel.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "persistent": false
+  },
+  "web_accessible_resources": [
+    "help/help.html",
+    "icons/*.png"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "gpt2claude@siamsnus.com",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
+}

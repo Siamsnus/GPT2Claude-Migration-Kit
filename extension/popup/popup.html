@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>GPT2Claude Migration Kit</title><link href="popup.css" rel="stylesheet"></head>
+<body>
+<div class="popup">
+  <div class="popup-header">
+    <div>
+      <div class="popup-title"><span class="gpt">GPT</span><span class="arrow">&gt;&gt;</span><span class="claude">CLAUDE</span></div>
+      <div class="popup-version">MIGRATION KIT v3.0.0</div>
+    </div>
+    <div class="popup-status" id="status">CHECKING</div>
+  </div>
+  <div class="popup-body">
+    <div class="status-card" id="status-card">
+      <div class="status-row">
+        <div><div class="status-label">Last export</div><div class="status-value" id="last-export">Never</div></div>
+        <div style="text-align:right"><div class="status-label">Conversations</div><div class="status-value" id="last-count">—</div></div>
+      </div>
+    </div>
+    <button class="btn-primary" id="btn-open-panel">Open export panel</button>
+    <div class="btn-row">
+      <button class="btn-secondary" id="btn-quick-memories">Export memories</button>
+      <button class="btn-secondary" id="btn-quick-instructions">Export instructions</button>
+    </div>
+    <div class="not-on-chatgpt" id="not-on-chatgpt" style="display:none">
+      <p>Navigate to <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer">chatgpt.com</a> and log in, then click this icon again.</p>
+    </div>
+  </div>
+  <div class="popup-footer"><span>gpt2claude.com</span><div class="popup-links"><a href="#" id="link-help">Help</a><a href="https://github.com/siamsnus/GPT2Claude-Migration-Kit" target="_blank" rel="noopener noreferrer">GitHub</a></div></div>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>

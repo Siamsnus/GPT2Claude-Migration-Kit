@@ -1,0 +1,27 @@
+/* Carbon amber. System fonts only. */
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:340px;font-family:'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;background:#131313}
+.popup{background:#131313;color:#f2efe6;border-top:3px solid #ffb224}
+.popup-header{padding:12px 16px;border-bottom:1px solid #3a372f;display:flex;justify-content:space-between;align-items:center}
+.popup-title{font-family:'Cascadia Mono','SF Mono',Consolas,'DejaVu Sans Mono',Menlo,monospace;font-size:15px;font-weight:600;letter-spacing:.04em}
+.popup-title .arrow{color:#ffb224;margin:0 8px}
+.popup-version{font-family:'Cascadia Mono','SF Mono',Consolas,'DejaVu Sans Mono',Menlo,monospace;font-size:10px;letter-spacing:.06em;color:#a39f94;margin-top:3px}
+.popup-status{font-family:'Cascadia Mono','SF Mono',Consolas,'DejaVu Sans Mono',Menlo,monospace;font-size:10px;letter-spacing:.06em;padding:2px 6px;border:1px solid currentColor}
+.popup-status.connected{color:#6fe08a}
+.popup-status,.popup-status.checking{color:#ffb224}
+.popup-status.disconnected{color:#ff7a6b}
+.popup-body{padding:16px}
+.status-card{display:block;background:#0c0c0c;border:1px solid #3a372f;padding:10px 12px;margin-bottom:12px}
+.status-row{display:flex;justify-content:space-between;align-items:center}
+.status-label{font-family:'Cascadia Mono','SF Mono',Consolas,'DejaVu Sans Mono',Menlo,monospace;font-size:10px;color:#a39f94;text-transform:uppercase;letter-spacing:.08em}
+.status-value{font-family:'Cascadia Mono','SF Mono',Consolas,'DejaVu Sans Mono',Menlo,monospace;font-size:16px;font-weight:600;color:#ffb224;margin-top:3px}
+.btn-primary{width:100%;min-height:44px;padding:12px 16px;border:1px solid #ffb224;border-radius:2px;background:#ffb224;color:#131313;font-size:14px;font-weight:600;cursor:pointer;text-align:center;margin-bottom:8px;font-family:inherit}
+.btn-primary:hover{background:#ffc24d}
+.btn-row{display:flex;gap:8px}
+.btn-secondary{flex:1;min-height:40px;padding:10px;border:1px solid #3a372f;border-radius:2px;background:#1b1a17;color:#f2efe6;font-size:12px;cursor:pointer;font-family:inherit}
+.btn-secondary:hover{border-color:#ffb224}
+button:focus-visible,a:focus-visible{outline:2px solid #ffb224;outline-offset:2px}
+.not-on-chatgpt{text-align:center;padding:16px 0 4px;font-size:13px;color:#a39f94}
+.not-on-chatgpt a,.popup-links a{color:#ffb224}
+.popup-footer{padding:10px 16px;border-top:1px solid #3a372f;display:flex;justify-content:space-between;align-items:center;font-family:'Cascadia Mono','SF Mono',Consolas,'DejaVu Sans Mono',Menlo,monospace;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#a39f94}
+.popup-links{display:flex;gap:12px}
