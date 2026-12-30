@@ -3,20 +3,46 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ChatGPT Export Viewer — Browse your conversations, memories &amp; settings</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<title>ChatGPT Export Viewer: browse your conversations, memories and instructions | GPT2Claude</title>
+<meta name="description" content="Browse your exported ChatGPT conversations, memories and instructions offline. Shows regenerated replies, reasoning, attachments and sources. Nothing is uploaded.">
+<link rel="canonical" href="https://gpt2claude.com/viewer">
+<meta name="theme-color" content="#131313">
 <style>
   :root {
-    --bg: #0c0c0e; --sidebar: #111114; --chat-bg: #16161a;
-    --surface: #1c1c21; --surface2: #222228; --border: #2a2a32;
-    --text: #e2e2e8; --text-dim: #8888a0; --text-faint: #55556a;
-    --accent: #d4a574; --accent-dim: rgba(212,165,116,0.12);
-    --gpt: #9898d4; --gpt-dim: rgba(152,152,212,0.10);
-    --user-bubble: #2a2a3a; --ai-bubble: #1e1e26;
-    --green: #7eb8a0; --red: #d47474;
-    --mono: 'IBM Plex Mono', monospace; --sans: 'DM Sans', system-ui, sans-serif;
+    --bg: #090909; --sidebar: #131313; --chat-bg: #0f0f0f;
+    --surface: #1b1a17; --surface2: #22201c; --border: #3a372f;
+    --text: #f2efe6; --text-dim: #c9c5b9; --text-faint: #a39f94;
+    --accent: #ffb224; --accent-dim: rgba(255,178,36,0.12);
+    --gpt: #d8d4c8; --gpt-dim: rgba(216,212,200,0.08);
+    --user-bubble: #2a2416; --ai-bubble: #171614;
+    --green: #6fe08a; --red: #ff7a6b;
+    --mono: 'Cascadia Mono','SF Mono',Consolas,'DejaVu Sans Mono',Menlo,monospace; --sans: 'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
     --sidebar-w: 340px;
   }
+  .app { border-top: 3px solid var(--accent); }
+  .fold { max-width: 800px; margin: 6px 0 14px 46px; border: 1px solid var(--border); background: var(--surface); }
+  .fold > summary { cursor: pointer; padding: 7px 12px; font-family: var(--mono); font-size: 0.7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-faint); list-style-position: inside; }
+  .fold > summary:hover, .fold[open] > summary { color: var(--accent); }
+  .fold-body { padding: 10px 14px; border-top: 1px solid var(--border); font-size: 0.85rem; line-height: 1.6; white-space: pre-line; word-wrap: break-word; color: var(--text-dim); max-height: 420px; overflow: auto; }
+  .fold.tool .fold-body { font-family: var(--mono); font-size: 0.76rem; }
+  .fold.sources { margin: 8px 0 0 0; max-width: 600px; }
+  .fold.sources ol { margin: 0; padding: 8px 14px 10px 34px; border-top: 1px solid var(--border); font-size: 0.8rem; line-height: 1.7; }
+  .fold.sources a { color: var(--accent); }
+  .fold.sources .host { color: var(--text-faint); font-family: var(--mono); font-size: 0.7rem; margin-left: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .message.user .chips { justify-content: flex-end; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--border); background: var(--surface); font-family: var(--mono); font-size: 0.7rem; color: var(--text-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip b { color: var(--accent); font-weight: 400; }
+  .branch-wrap { margin-bottom: 20px; border-left: 2px solid var(--accent); padding-left: 12px; }
+  .branch-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-family: var(--mono); font-size: 0.7rem; letter-spacing: .04em; color: var(--text-faint); }
+  .branch-bar button { width: 28px; height: 24px; background: var(--surface); border: 1px solid var(--border); color: var(--text); cursor: pointer; font-family: var(--mono); }
+  .branch-bar button:hover { border-color: var(--accent); color: var(--accent); }
+  .branch-bar .branch-count { color: var(--accent); }
+  .branch-version .message:last-child, .branch-version .fold:last-child { margin-bottom: 0; }
+  .hid-toggle { display: none; align-items: center; gap: 6px; margin-left: 16px; font-family: var(--mono); font-size: 0.7rem; color: var(--text-faint); white-space: nowrap; cursor: pointer; }
+  .hid-toggle input { accent-color: var(--accent); }
+  .hidden-mark { font-family: var(--mono); font-size: 0.65rem; color: var(--text-faint); border: 1px solid var(--border); padding: 0 5px; margin-left: 8px; }
+  a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* ===== TABS ===== */
   .tab-bar { display: flex; border-bottom: 1px solid var(--border); background: var(--sidebar); }
@@ -44,14 +70,14 @@
   .drop-zone-inner h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.75rem; }
   .drop-zone-inner p { color: var(--text-dim); font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.5rem; }
   .drop-zone-inner .or { color: var(--text-faint); font-size: 0.82rem; margin: 1rem 0; }
-  .file-btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 28px; background: var(--accent); color: var(--bg); border: none; border-radius: 10px; font-family: var(--sans); font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .file-btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 28px; background: var(--accent); color: var(--bg); border: none; border-radius: 2px; font-family: var(--sans); font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
   .file-btn:hover { opacity: 0.9; transform: translateY(-1px); }
-  .drop-zone.dragover .drop-zone-inner { outline: 2px dashed var(--accent); outline-offset: 20px; border-radius: 20px; }
+  .drop-zone.dragover .drop-zone-inner { outline: 2px dashed var(--accent); outline-offset: 20px; border-radius: 2px; }
 
   /* ===== SIDEBAR ===== */
   .sidebar-header { padding: 18px 20px 12px; border-bottom: 1px solid var(--border); }
   .sidebar-header h2 { font-size: 0.82rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; }
-  .search-box { width: 100%; padding: 9px 12px 9px 34px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: var(--sans); font-size: 0.85rem; outline: none; transition: border-color 0.2s; }
+  .search-box { width: 100%; padding: 9px 12px 9px 34px; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; color: var(--text); font-family: var(--sans); font-size: 0.85rem; outline: none; transition: border-color 0.2s; }
   .search-box:focus { border-color: var(--accent); }
   .search-wrap { position: relative; }
   .search-wrap::before { content: "🔍"; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.8rem; pointer-events: none; }
@@ -72,32 +98,32 @@
   .chat-messages { flex: 1; overflow-y: auto; padding: 24px 28px; background: var(--chat-bg); }
   .message { margin-bottom: 20px; display: flex; gap: 14px; max-width: 800px; }
   .message.user { flex-direction: row-reverse; margin-left: auto; }
-  .msg-avatar { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; flex-shrink: 0; font-weight: 700; }
+  .msg-avatar { width: 32px; height: 32px; border-radius: 2px; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; flex-shrink: 0; font-weight: 700; }
   .message.user .msg-avatar { background: var(--accent-dim); color: var(--accent); }
   .message.assistant .msg-avatar { background: var(--gpt-dim); color: var(--gpt); }
   .message.system .msg-avatar { background: rgba(126,184,160,0.12); color: var(--green); }
   .message.tool .msg-avatar { background: rgba(200,200,200,0.08); color: var(--text-dim); }
-  .msg-bubble { padding: 12px 16px; border-radius: 14px; font-size: 0.9rem; line-height: 1.65; max-width: 600px; word-wrap: break-word; white-space: pre-line; }
+  .msg-bubble { padding: 12px 16px; border-radius: 2px; font-size: 0.9rem; line-height: 1.65; max-width: 600px; word-wrap: break-word; white-space: pre-line; }
   .msg-bubble pre { white-space: pre-wrap; margin: 8px 0; }
   .msg-bubble strong { font-weight: 700; }
-  .img-placeholder { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); border: 1px dashed var(--border); border-radius: 10px; padding: 14px 16px; margin: 8px 0; color: var(--text-dim); font-size: 0.82rem; line-height: 1.4; }
+  .img-placeholder { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04); border: 1px dashed var(--border); border-radius: 2px; padding: 14px 16px; margin: 8px 0; color: var(--text-dim); font-size: 0.82rem; line-height: 1.4; }
   .img-placeholder svg { flex-shrink: 0; }
-  .message.user .msg-bubble { background: var(--user-bubble); border-bottom-right-radius: 4px; }
-  .message.assistant .msg-bubble { background: var(--ai-bubble); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .message.user .msg-bubble { background: var(--user-bubble);  }
+  .message.assistant .msg-bubble { background: var(--ai-bubble); border: 1px solid var(--border);  }
   .message.system .msg-bubble { background: rgba(126,184,160,0.06); border: 1px solid rgba(126,184,160,0.15); font-style: italic; color: var(--text-dim); font-size: 0.82rem; }
   .message.tool .msg-bubble { background: var(--surface); border: 1px solid var(--border); font-family: var(--mono); font-size: 0.78rem; color: var(--text-dim); }
   .thinking-indicator { text-align: center; padding: 6px 0; font-size: 0.78rem; color: var(--text-faint); font-style: italic; }
-  .tool-indicator { text-align: center; padding: 6px 14px; margin: 4px auto; font-size: 0.75rem; color: var(--text-faint); font-family: var(--mono); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; max-width: 500px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tool-indicator { text-align: center; padding: 6px 14px; margin: 4px auto; font-size: 0.75rem; color: var(--text-faint); font-family: var(--mono); background: var(--surface); border: 1px solid var(--border); border-radius: 2px; max-width: 500px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .msg-time { font-size: 0.68rem; color: var(--text-faint); margin-top: 4px; font-family: var(--mono); }
   .message.user .msg-time { text-align: right; }
-  .msg-model { display: inline-block; font-size: 0.65rem; color: var(--gpt); background: var(--gpt-dim); padding: 1px 6px; border-radius: 4px; font-family: var(--mono); margin-left: 8px; vertical-align: middle; }
+  .msg-model { display: inline-block; font-size: 0.65rem; color: var(--gpt); background: var(--gpt-dim); padding: 1px 6px; border-radius: 2px; font-family: var(--mono); margin-left: 8px; vertical-align: middle; }
 
   /* ===== MEMORY VIEW ===== */
   .memory-list { flex: 1; overflow-y: auto; padding: 20px; }
-  .memory-item { padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; font-size: 0.88rem; line-height: 1.6; transition: border-color 0.15s; }
+  .memory-item { padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; margin-bottom: 10px; font-size: 0.88rem; line-height: 1.6; transition: border-color 0.15s; }
   .memory-item:hover { border-color: var(--accent); }
   .memory-item .memory-num { font-family: var(--mono); font-size: 0.72rem; color: var(--text-faint); margin-bottom: 4px; }
-  .memory-search { width: 100%; padding: 9px 12px 9px 34px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: var(--sans); font-size: 0.85rem; outline: none; }
+  .memory-search { width: 100%; padding: 9px 12px 9px 34px; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; color: var(--text); font-family: var(--sans); font-size: 0.85rem; outline: none; }
   .memory-search:focus { border-color: var(--accent); }
   .memory-stats { padding: 10px 20px; font-size: 0.75rem; color: var(--text-faint); border-bottom: 1px solid var(--border); font-family: var(--mono); }
 
@@ -105,7 +131,7 @@
   .instr-view { flex: 1; overflow-y: auto; padding: 24px 28px; }
   .instr-section { margin-bottom: 24px; }
   .instr-section h3 { font-size: 0.82rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
-  .instr-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .instr-card { background: var(--surface); border: 1px solid var(--border); border-radius: 2px; padding: 16px 18px; }
   .instr-card .label { font-size: 0.75rem; color: var(--text-faint); font-family: var(--mono); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
   .instr-card .value { font-size: 0.88rem; line-height: 1.6; white-space: pre-line; }
   .instr-card .value.empty { color: var(--text-faint); font-style: italic; }
@@ -116,16 +142,16 @@
 
   /* ===== ADD MORE FILES BUTTON ===== */
   .add-more-bar { padding: 8px 16px; border-top: 1px solid var(--border); text-align: center; }
-  .add-more-btn { background: none; border: 1px dashed var(--border); border-radius: 6px; color: var(--text-faint); font-family: var(--sans); font-size: 0.75rem; padding: 6px 14px; cursor: pointer; transition: all 0.15s; }
+  .add-more-btn { background: none; border: 1px dashed var(--border); border-radius: 2px; color: var(--text-faint); font-family: var(--sans); font-size: 0.75rem; padding: 6px 14px; cursor: pointer; transition: all 0.15s; }
   .add-more-btn:hover { color: var(--accent); border-color: var(--accent); }
 
   /* ===== BRANCH CAROUSEL ===== */
   .branch-nav { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; font-family: var(--mono); font-size: 0.68rem; color: var(--text-faint); vertical-align: middle; }
-  .branch-nav button { background: var(--surface); border: 1px solid var(--border); color: var(--text-dim); width: 22px; height: 22px; border-radius: 4px; cursor: pointer; font-size: 0.7rem; display: inline-flex; align-items: center; justify-content: center; transition: all 0.12s; padding: 0; }
+  .branch-nav button { background: var(--surface); border: 1px solid var(--border); color: var(--text-dim); width: 22px; height: 22px; border-radius: 2px; cursor: pointer; font-size: 0.7rem; display: inline-flex; align-items: center; justify-content: center; transition: all 0.12s; padding: 0; }
   .branch-nav button:hover { border-color: var(--accent); color: var(--accent); }
   .branch-indicator { color: var(--gpt); font-size: 0.68rem; }
   .branch-alt .msg-bubble { border: 1px dashed var(--border); opacity: 0.95; }
-  .branch-badge { font-size: 0.68rem; color: var(--gpt); margin-left: 4px; }
+  .branch-badge { font-size: 0.6rem; font-family: var(--mono); color: var(--accent); border: 1px solid var(--accent); padding: 0 4px; margin-left: 6px; vertical-align: middle; }
 
   /* ===== OLD EXPORT BANNER ===== */
   .old-export-banner { padding: 10px 20px; background: rgba(212,165,116,0.08); border-bottom: 1px solid var(--border); font-size: 0.78rem; color: var(--accent); line-height: 1.5; }
@@ -133,7 +159,7 @@
 
   /* ===== PULSE ANIMATION ===== */
   @keyframes branch-pulse { 0%, 100% { box-shadow: none; } 50% { box-shadow: 0 0 0 3px rgba(152,152,212,0.25); } }
-  .branch-highlight { animation: branch-pulse 1.5s ease-in-out 2; border-radius: 14px; }
+  .branch-highlight { animation: branch-pulse 1.5s ease-in-out 2; border-radius: 2px; }
 
   /* ===== VERSION FOOTER ===== */
   .viewer-footer { padding: 6px 16px; border-top: 1px solid var(--border); font-size: 0.65rem; color: var(--text-faint); font-family: var(--mono); text-align: center; }
@@ -141,7 +167,7 @@
   /* ===== SEARCH RESULTS ===== */
   .search-results { padding: 16px 28px; overflow-y: auto; flex: 1; background: var(--chat-bg); }
   .search-results h3 { font-size: 0.85rem; color: var(--text-dim); margin-bottom: 16px; font-weight: 600; }
-  .search-result { padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; cursor: pointer; transition: border-color 0.15s; }
+  .search-result { padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; margin-bottom: 10px; cursor: pointer; transition: border-color 0.15s; }
   .search-result:hover { border-color: var(--accent); }
   .search-result .sr-title { font-size: 0.88rem; font-weight: 600; margin-bottom: 4px; }
   .search-result .sr-match { font-size: 0.82rem; color: var(--text-dim); line-height: 1.5; }
@@ -174,7 +200,7 @@
 
   /* Sort controls */
   .sort-controls { padding: 8px 20px; display: flex; gap: 6px; border-bottom: 1px solid var(--border); }
-  .sort-btn { padding: 4px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); font-size: 0.72rem; font-family: var(--mono); cursor: pointer; transition: all 0.15s; }
+  .sort-btn { padding: 4px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; color: var(--text-dim); font-size: 0.72rem; font-family: var(--mono); cursor: pointer; transition: all 0.15s; }
   .sort-btn:hover { border-color: var(--accent); color: var(--text); }
   .sort-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 </style>
@@ -185,15 +211,15 @@
   <!-- INITIAL DROP ZONE -->
   <div class="drop-zone" id="drop-zone">
     <div class="drop-zone-inner">
-      <div class="icon">📂</div>
+      
       <h1>ChatGPT Export Viewer</h1>
       <p>Browse your exported conversations, memories, and settings. Everything stays on your machine.</p>
-      <button class="file-btn" onclick="document.getElementById('file-input').click()">📎 Choose files</button>
+      <button class="file-btn" onclick="document.getElementById('file-input').click()">Choose files</button>
       <input type="file" id="file-input" accept=".json,.md,.txt" multiple style="display:none">
       <div class="or">or drag and drop your files here</div>
       <p style="font-size:0.82rem; color:var(--text-faint); line-height:1.6; margin-top:8px;">Supports: <strong style="color:var(--text-dim);">conversations</strong> (.json) · <strong style="color:var(--text-dim);">memories</strong> (.md) · <strong style="color:var(--text-dim);">instructions</strong> (.json)<br>Drop multiple files at once or load them one at a time.</p>
-      <p style="font-size:0.78rem; color:var(--text-faint); margin-top:12px;">Works with files exported by <a href="https://siamsnus.github.io/GPT2Claude-Migration-Kit" style="color:var(--accent);text-decoration:none;">GPT→Claude Migration Kit</a> or ChatGPT's official export.</p>
-      <p style="font-size:0.75rem; color:var(--text-faint); margin-top:8px;">🔒 No data is uploaded anywhere. <a href="viewer.html" download style="color:var(--accent);text-decoration:none;">Download this page</a> to use offline.</p>
+      <p style="font-size:0.78rem; color:var(--text-faint); margin-top:12px;">Works with files exported by <a href="https://gpt2claude.com" style="color:var(--accent);text-decoration:none;">GPT→Claude Migration Kit</a> or ChatGPT's official export.</p>
+      <p style="font-size:0.75rem; color:var(--text-faint); margin-top:8px;">No data is uploaded anywhere. <a href="viewer.html" download style="color:var(--accent);text-decoration:none;">Download this page</a> to use offline.</p>
     </div>
   </div>
 
@@ -201,20 +227,20 @@
   <div class="sidebar" id="sidebar" style="display:none;">
     <div class="tab-bar" id="tab-bar">
       <button class="tab-btn active" data-tab="conversations" onclick="switchTab('conversations')">
-        <span class="tab-icon">💬</span>Chats<span class="tab-badge" id="tab-badge-convos"></span>
+        Chats<span class="tab-badge" id="tab-badge-convos"></span>
       </button>
       <button class="tab-btn empty" data-tab="memories" onclick="switchTab('memories')">
-        <span class="tab-icon">🧠</span>Memories<span class="tab-badge" id="tab-badge-mem"></span>
+        Memories<span class="tab-badge" id="tab-badge-mem"></span>
       </button>
       <button class="tab-btn empty" data-tab="instructions" onclick="switchTab('instructions')">
-        <span class="tab-icon">⚙️</span>Settings<span class="tab-badge" id="tab-badge-instr"></span>
+        Instructions<span class="tab-badge" id="tab-badge-instr"></span>
       </button>
     </div>
 
     <!-- CONVERSATIONS TAB -->
     <div class="tab-panel active" id="panel-conversations">
       <div class="old-export-banner" id="old-export-banner" style="display:none;">
-        🔀 Regenerated responses not available in this export. <a href="https://siamsnus.github.io/GPT2Claude-Migration-Kit" target="_blank">Re-export with the latest tool</a> to see them.
+        Regenerated replies are not in this export. <a href="https://gpt2claude.com" target="_blank">Re-export with the latest tool</a> to see them.
       </div>
       <div class="sidebar-header">
         <div class="search-wrap">
@@ -229,7 +255,7 @@
         <button class="sort-btn" data-sort="longest">Longest</button>
       </div>
       <div class="filter-controls" id="filter-controls" style="padding:6px 20px 8px;border-bottom:1px solid var(--border);">
-        <select id="model-filter" style="width:100%;padding:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:0.75rem;outline:none;cursor:pointer;">
+        <select id="model-filter" style="width:100%;padding:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius: 2px;color:var(--text);font-family:var(--mono);font-size:0.75rem;outline:none;cursor:pointer;">
           <option value="">All models</option>
         </select>
       </div>
@@ -261,7 +287,7 @@
       <button class="add-more-btn" onclick="document.getElementById('file-input-more').click()">+ Load more files</button>
       <input type="file" id="file-input-more" accept=".json,.md,.txt" multiple style="display:none">
     </div>
-    <div class="viewer-footer" id="viewer-footer">Viewer v2.3</div>
+    <div class="viewer-footer" id="viewer-footer">Viewer v3.0</div>
   </div>
 
   <!-- MAIN CONTENT (hidden until file loaded) -->
@@ -270,6 +296,7 @@
       <button class="mobile-toggle" id="mobile-toggle" onclick="toggleSidebar()">☰</button>
       <div class="chat-title" id="chat-title">Select a conversation</div>
       <div class="chat-meta" id="chat-meta"></div>
+      <label class="hid-toggle" id="hid-toggle"><input type="checkbox" id="show-hidden"> Show hidden</label>
     </div>
     <div class="empty-chat" id="empty-chat">← Pick a conversation from the sidebar</div>
     <div class="chat-messages" id="chat-messages" style="display:none;"></div>
@@ -428,6 +455,11 @@ function detectFileType(filename, content) {
   try {
     var data = JSON.parse(content);
 
+    // Files this viewer does not show
+    if (data.report === "GPT2Claude diagnostic report") return "unsupported:This is a diagnostic report. It is meant for bug reports, not for viewing here.";
+    if (Array.isArray(data.items) && data.total !== undefined && data.downloaded !== undefined) return "unsupported:This is the index of a Library or image zip. Open the zip itself to see the files.";
+    if (data.note && data.data && data.data.models) return "unsupported:This file holds ChatGPT account and model details. There is nothing to browse in it.";
+
     // Instructions: has data.custom_instructions or data.settings
     if (data.data && (data.data.custom_instructions || data.data.settings)) return "instructions";
 
@@ -451,6 +483,8 @@ function detectFileType(filename, content) {
 }
 
 function processFile(filename, content) {
+  var kind = detectFileType(filename, content);
+  if (kind.indexOf("unsupported:") === 0) { alert(filename + "\n\n" + kind.substring(12)); return; }
   var type = detectFileType(filename, content);
 
   if (type === "memories") {
@@ -511,16 +545,25 @@ function processConversations(content) {
 
     if (c.messages && Array.isArray(c.messages)) {
       // Migration kit format: messages already flattened
-      msgs = c.messages.map(function(m) {
+      var convMsg = function(m) {
         var msg = { role: m.role || "unknown", text: stripCitations(m.content || m.text || ""), timestamp: m.timestamp || 0, model: m.model || "" };
+        if (m.kind) msg.kind = m.kind;
+        if (m.hidden) msg.hidden = true;
+        if (m.to) msg.to = String(m.to);
+        if (Array.isArray(m.attachments)) msg.attachments = m.attachments;
+        if (Array.isArray(m.citations)) msg.citations = m.citations;
+        if (Array.isArray(m.file_refs)) msg.file_refs = m.file_refs;
         if (m.alternatives && m.alternatives.length > 0) {
           msg.alternatives = m.alternatives.map(function(a) {
-            return { text: stripCitations(a.content || a.text || ""), role: a.role || "assistant", timestamp: a.timestamp || 0, model: a.model || "" };
+            var alt = { text: stripCitations(a.content || a.text || ""), role: a.role || "assistant", timestamp: a.timestamp || 0, model: a.model || "" };
+            if (Array.isArray(a.messages) && a.messages.length > 0) alt.messages = a.messages.map(convMsg);
+            return alt;
           });
           hasBranches = true;
         }
         return msg;
-      });
+      };
+      msgs = c.messages.map(convMsg);
       if (c.has_branches) hasBranches = true;
     } else if (c.mapping) {
       // Raw ChatGPT format: walk tree and extract branches
@@ -562,7 +605,7 @@ function processConversations(content) {
   var totalMsgs = conversations.reduce(function(sum, c) { return sum + c.messageCount; }, 0);
   var branchedCount = conversations.filter(function(c) { return c.hasBranches; }).length;
   var statsText = conversations.length + " conversations · " + totalMsgs.toLocaleString() + " messages";
-  if (branchedCount > 0) statsText += " · " + branchedCount + " with regenerations";
+  if (branchedCount > 0) statsText += " · " + branchedCount + " with other versions";
   if (withErrors > 0) statsText += " · " + withErrors + " empty";
   document.getElementById("sidebar-stats").textContent = statsText;
 
@@ -574,7 +617,7 @@ function processConversations(content) {
 
   // Update version footer
   if (data.tool) {
-    document.getElementById("viewer-footer").textContent = "Viewer v2.3 · Export: " + data.tool;
+    document.getElementById("viewer-footer").textContent = "Viewer v3.0 · Export: " + data.tool;
   }
 
   renderConversationList();
@@ -653,10 +696,10 @@ function showMemoryMain() {
     mm.innerHTML = '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--text-faint);font-size:0.9rem;">Load a memories file (.md) to browse them here.</div>';
   } else {
     mm.innerHTML = '<div style="padding:28px;overflow-y:auto;flex:1;">' +
-      '<h2 style="font-size:1.1rem;font-weight:700;margin-bottom:6px;">🧠 Your ChatGPT Memories</h2>' +
+      '<h2 style="font-size:1.1rem;font-weight:700;margin-bottom:6px;">Your ChatGPT memories</h2>' +
       '<p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:20px;">' + memories.length + ' facts ChatGPT memorized about you. Search and filter in the sidebar.</p>' +
       '<div style="display:grid;gap:10px;">' + memories.map(function(m, i) {
-        return '<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:0.88rem;line-height:1.6;">' +
+        return '<div style="background:var(--surface);border:1px solid var(--border);border-radius: 2px;padding:14px 16px;font-size:0.88rem;line-height:1.6;">' +
           '<span style="font-family:var(--mono);font-size:0.7rem;color:var(--text-faint);">#' + (i+1) + '</span> ' + escHtml(m) + '</div>';
       }).join("") + '</div></div>';
   }
@@ -752,21 +795,46 @@ function showInstructionsMain() {
   }
   var d = instructionsData.data || instructionsData;
   var html = '<div style="padding:28px;overflow-y:auto;flex:1;">';
-  html += '<h2 style="font-size:1.1rem;font-weight:700;margin-bottom:6px;">⚙️ Your ChatGPT Settings</h2>';
-  html += '<p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:24px;">Custom instructions and account settings. Also shown in the sidebar.</p>';
+  html += '<h2 style="font-size:1.1rem;font-weight:700;margin-bottom:6px;">Your ChatGPT instructions</h2>';
+  html += '<p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:24px;">Custom instructions and scheduled tasks.</p>';
 
   // Custom instructions — big cards
   if (d.custom_instructions) {
     var ci = d.custom_instructions;
     if (ci.about_user_message) {
-      html += '<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px;">';
+      html += '<div style="background:var(--surface);border:1px solid var(--border);border-radius: 2px;padding:20px;margin-bottom:16px;">';
       html += '<div style="font-size:0.75rem;color:var(--accent);font-family:var(--mono);margin-bottom:8px;text-transform:uppercase;">About You</div>';
       html += '<div style="font-size:0.9rem;line-height:1.7;white-space:pre-line;">' + escHtml(ci.about_user_message) + '</div></div>';
     }
     if (ci.about_model_message) {
-      html += '<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px;">';
+      html += '<div style="background:var(--surface);border:1px solid var(--border);border-radius: 2px;padding:20px;margin-bottom:16px;">';
       html += '<div style="font-size:0.75rem;color:var(--accent);font-family:var(--mono);margin-bottom:8px;text-transform:uppercase;">Response Style</div>';
       html += '<div style="font-size:0.9rem;line-height:1.7;white-space:pre-line;">' + escHtml(ci.about_model_message) + '</div></div>';
+    }
+  }
+  var card = function(label, text) {
+    return '<div style="background:var(--surface);border:1px solid var(--border);padding:20px;margin-bottom:16px;">' +
+      '<div style="font-size:0.75rem;color:var(--accent);font-family:var(--mono);margin-bottom:8px;text-transform:uppercase;">' + escHtml(label) + '</div>' +
+      '<div style="font-size:0.9rem;line-height:1.7;white-space:pre-line;">' + escHtml(text) + '</div></div>';
+  };
+  var ci2 = d.custom_instructions || {};
+  var more = [["name_user_message", "Your name"], ["role_user_message", "Your role"], ["traits_model_message", "Traits"], ["other_user_message", "Anything else"]];
+  for (var mi = 0; mi < more.length; mi++) {
+    if (typeof ci2[more[mi][0]] === "string" && ci2[more[mi][0]].trim()) html += card(more[mi][1], ci2[more[mi][0]]);
+  }
+  var sm = instructionsData.summary;
+  if (sm && sm.has_custom_instructions === false) html += card("Custom instructions", "No custom instructions were set in ChatGPT.");
+  var tasks = [];
+  ["scheduled_tasks_active", "scheduled_tasks_paused"].forEach(function(k) {
+    var list = d[k] && d[k].items;
+    if (Array.isArray(list)) for (var ti = 0; ti < list.length; ti++) tasks.push({ t: list[ti] || {}, paused: k.indexOf("paused") !== -1 });
+  });
+  if (tasks.length) {
+    html += '<h2 style="font-size:1rem;font-weight:700;margin:24px 0 12px;">Scheduled tasks (' + tasks.length + ')</h2>';
+    for (var tk = 0; tk < tasks.length; tk++) {
+      var tt = tasks[tk].t;
+      var head = (tt.display_title || tt.title || "Task") + (tasks[tk].paused ? " · paused" : " · active") + (tt.display_schedule ? " · " + tt.display_schedule : "");
+      html += card(head, tt.prompt || "");
     }
   }
   html += '</div>';
@@ -962,9 +1030,9 @@ function renderConversationList(filter) {
       }
     }
     html += '<div class="convo-item" data-id="' + c.id + '" onclick="openConversation(\'' + c.id + '\')">' +
-      '<div class="title">' + escHtml(c.title) + (c.hasBranches ? '<span class="branch-badge" title="Has regenerated responses">🔀</span>' : '') + '</div>' +
+      '<div class="title">' + escHtml(c.title) + (c.hasBranches ? '<span class="branch-badge" title="Has other versions">ALT</span>' : '') + '</div>' +
       '<div class="meta"><span>' + date + '</span><span>' + c.messageCount + ' msgs</span><span class="model">' + escHtml(c.models_used.length > 0 ? c.models_used.join(", ") : c.model) + '</span></div>' +
-      (c.project ? '<div class="meta" style="margin-top:2px;"><span style="color:var(--green);">📁 ' + escHtml(c.project) + '</span></div>' : '') +
+      (c.project ? '<div class="meta" style="margin-top:2px;"><span style="color:var(--green);">Project: ' + escHtml(c.project) + '</span></div>' : '') +
       (preview ? '<div class="preview">' + escHtml(preview) + '</div>' : '') +
       '</div>';
   }
@@ -994,90 +1062,21 @@ function openConversation(id) {
   if (dateStr) metaParts.push(dateStr);
   if (c.model && c.model !== "unknown") metaParts.push(c.model);
   metaParts.push(c.messageCount + " messages");
-  if (c.project) metaParts.push("📁 " + c.project);
+  if (c.project) metaParts.push("Project: " + c.project);
   document.getElementById("chat-meta").textContent = metaParts.join(" · ");
 
   // Messages
   var container = document.getElementById("chat-messages");
+  currentConvId = id;
+  carouselSeq = 0;
   var html = "";
-  var firstBranchIdx = -1;
-
+  var hiddenCount = 0;
   for (var i = 0; i < c.messages.length; i++) {
-    var m = c.messages[i];
-    if (isMetadataMessage(m)) continue;
-    var role = m.role || "unknown";
-    var roleClass = role;
-    if (role === "user") roleClass = "user";
-    else if (role === "assistant") roleClass = "assistant";
-    else if (role === "system") roleClass = "system";
-    else roleClass = "tool";
-
-    var avatar = role === "user" ? "Y" : role === "assistant" ? "AI" : role === "system" ? "S" : "T";
-    var time = formatDateTime(m.timestamp);
-    var hasAlts = m.alternatives && m.alternatives.length > 0;
-    var totalAlts = hasAlts ? m.alternatives.length + 1 : 0;
-    var msgText = m.text || "";
-
-    // Special rendering for thinking/reasoning/tool messages
-    var isThinking = msgText === "[thinking]";
-    var isRecap = msgText.indexOf("[Thought ") === 0 || msgText.indexOf("[Thinking") === 0;
-    var isSearch = msgText.indexOf("[🔍 ") === 0;
-
-    // Skip standalone thinking markers — they'll merge with the recap below
-    if (isThinking) continue;
-
-    // Render reasoning recap as a subtle inline indicator
-    if (isRecap) {
-      var recapText = msgText.replace(/^\[/, '').replace(/\]$/, '');
-      html += '<div class="thinking-indicator">💭 ' + escHtml(recapText) + '</div>';
-      continue;
-    }
-
-    // Render search/tool use as a subtle indicator
-    if (isSearch) {
-      var searchText = msgText.replace(/^\[🔍 /, '').replace(/\]$/, '');
-      html += '<div class="tool-indicator">🔍 ' + escHtml(searchText) + '</div>';
-      continue;
-    }
-
-    if (hasAlts && firstBranchIdx === -1) firstBranchIdx = i;
-
-    var msgId = "msg-" + i;
-    html += '<div class="message ' + roleClass + (hasAlts && firstBranchIdx === i ? ' branch-highlight' : '') + '" id="' + msgId + '">' +
-      '<div class="msg-avatar">' + avatar + '</div>' +
-      '<div style="flex:1;min-width:0;">';
-
-    if (hasAlts) {
-      // Render carousel container with all versions
-      html += '<div class="branch-carousel" data-msg="' + i + '" data-current="0" data-total="' + totalAlts + '">';
-      // Main (current) version
-      html += '<div class="branch-version branch-v-0" style="display:block;"><div class="msg-bubble">' + renderMarkdown(m.text) + '</div></div>';
-      // Alternatives
-      for (var ai = 0; ai < m.alternatives.length; ai++) {
-        var alt = m.alternatives[ai];
-        html += '<div class="branch-version branch-v-' + (ai + 1) + '" style="display:none;"><div class="msg-bubble branch-alt">' + renderMarkdown(alt.text) + '</div></div>';
-      }
-      html += '</div>';
-      // Time + model + carousel nav
-      html += '<div class="msg-time">' + (time ? time : '') +
-        '<span class="msg-model branch-model-0">' + escHtml(m.model || "") + '</span>';
-      for (var ai = 0; ai < m.alternatives.length; ai++) {
-        html += '<span class="msg-model branch-model-' + (ai+1) + '" style="display:none;">' + escHtml(m.alternatives[ai].model || "") + '</span>';
-      }
-      html += '<span class="branch-nav">' +
-        '<button onclick="branchPrev(' + i + ')" title="Previous version">◀</button>' +
-        '<span class="branch-indicator" id="branch-ind-' + i + '">1/' + totalAlts + '</span>' +
-        '<button onclick="branchNext(' + i + ')" title="Next version">▶</button>' +
-        '</span></div>';
-    } else {
-      html += '<div class="msg-bubble">' + renderMarkdown(m.text) + '</div>' +
-        '<div class="msg-time">' + (time ? time : '') +
-        (m.model && m.role === "assistant" ? '<span class="msg-model">' + escHtml(m.model) + '</span>' : '') +
-        '</div>';
-    }
-
-    html += '</div></div>';
+    if (c.messages[i].hidden) hiddenCount++;
+    html += renderMessage(c.messages[i]);
   }
+  var ht = document.getElementById("hid-toggle");
+  if (ht) ht.style.display = hiddenCount > 0 ? "inline-flex" : "none";
 
   container.innerHTML = html;
   container.style.display = "block";
@@ -1221,61 +1220,170 @@ function toggleSidebar() {
 }
 
 // ===== BRANCH CAROUSEL =====
-function branchNav(msgIdx, direction) {
-  var carousel = document.querySelector('.branch-carousel[data-msg="' + msgIdx + '"]');
-  if (!carousel) return;
-  var current = parseInt(carousel.getAttribute("data-current"));
-  var total = parseInt(carousel.getAttribute("data-total"));
-  var next = current + direction;
+// ===== MESSAGE RENDERING =====
+var carouselSeq = 0;
+var showHidden = false;
+var currentConvId = null;
+
+function fmtSize(n) {
+  n = Number(n) || 0;
+  if (!n) return "";
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB";
+  return (n / 1048576).toFixed(1) + " MB";
+}
+function safeUrl(u) { return typeof u === "string" && /^https?:\/\//i.test(u) ? u : ""; }
+function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+function toolName(to) {
+  if (to.indexOf("dalle") === 0 || to.indexOf("image_gen") === 0) return "the image generator";
+  if (to === "python" || to.indexOf("container") === 0) return "the code runner";
+  if (to.indexOf("canmore") === 0) return "the canvas";
+  if (to === "web" || to.indexOf("web.") === 0 || to === "browser") return "web search";
+  if (to === "bio") return "memory";
+  if (to.indexOf("file_search") === 0) return "file search";
+  return to;
+}
+
+function renderExtras(m) {
+  var h = "";
+  var chips = "";
+  var i;
+  if (m.attachments) {
+    for (i = 0; i < m.attachments.length; i++) {
+      var a = m.attachments[i] || {};
+      var isImg = String(a.mime || "").indexOf("image") === 0;
+      var label = a.name || (isImg ? "Image" : "File");
+      var extra = [];
+      if (a.width && a.height) extra.push(a.width + "×" + a.height);
+      if (fmtSize(a.size)) extra.push(fmtSize(a.size));
+      chips += '<span class="chip" title="' + escHtml(a.library_file_id || a.file_id || "") + '"><b>' + (isImg ? "IMG" : "FILE") + '</b>' + escHtml(label) + (extra.length ? " · " + escHtml(extra.join(" · ")) : "") + '</span>';
+    }
+  }
+  if (m.file_refs) {
+    for (i = 0; i < m.file_refs.length; i++) {
+      var f = m.file_refs[i] || {};
+      chips += '<span class="chip" title="' + escHtml(f.library_file_id || f.file_id || "") + '"><b>CITED</b>' + escHtml(f.name || "file") + '</span>';
+    }
+  }
+  if (chips) h += '<div class="chips">' + chips + '</div>';
+  if (m.citations && m.citations.length) {
+    var items = "";
+    var n = 0;
+    for (i = 0; i < m.citations.length; i++) {
+      var u = safeUrl(m.citations[i] && m.citations[i].url);
+      if (!u) continue;
+      n++;
+      items += '<li><a href="' + escHtml(u) + '" target="_blank" rel="noopener noreferrer">' + escHtml(m.citations[i].title || hostOf(u) || u) + '</a><span class="host">' + escHtml(hostOf(u)) + '</span></li>';
+    }
+    if (n) h += '<details class="fold sources"><summary>' + n + ' source' + (n > 1 ? 's' : '') + '</summary><ol>' + items + '</ol></details>';
+  }
+  return h;
+}
+
+function fold(cls, title, m) {
+  return '<details class="fold ' + cls + '"><summary>' + escHtml(title) + (m.hidden ? ' · hidden in ChatGPT' : '') + '</summary><div class="fold-body">' + renderMarkdown(m.text || "") + '</div></details>';
+}
+
+// One message without its alternatives
+function renderBody(m) {
+  var t = m.text || "";
+  if (t === "[thinking]") return "";
+  if (m.kind === "thinking") return fold("thinking", "Reasoning", m);
+  if (m.kind === "thinking_recap" || t.indexOf("[Thought ") === 0 || t.indexOf("[Thinking") === 0) {
+    return '<div class="thinking-indicator">' + escHtml(t.replace(/^\[/, "").replace(/\]$/, "")) + '</div>';
+  }
+  if (t.indexOf("[🔍 ") === 0 && t.length < 400) {
+    return '<div class="tool-indicator">Search: ' + escHtml(t.replace(/^\[🔍 /, "").replace(/\]$/, "")) + '</div>';
+  }
+  var role = m.role || "unknown";
+  if (role === "tool") return fold("tool", "Tool output · " + t.length.toLocaleString() + " characters", m);
+  if (role === "assistant" && m.to) return fold("tool", "Sent to " + toolName(m.to), m);
+  if (role === "system") return fold("tool", "System message", m);
+  var roleClass = role === "user" ? "user" : role === "assistant" ? "assistant" : "tool";
+  var avatar = role === "user" ? "Y" : role === "assistant" ? "AI" : "T";
+  var time = formatDateTime(m.timestamp);
+  return '<div class="message ' + roleClass + '">' +
+    '<div class="msg-avatar">' + avatar + '</div>' +
+    '<div style="flex:1;min-width:0;">' +
+      '<div class="msg-bubble">' + renderMarkdown(t) + '</div>' +
+      renderExtras(m) +
+      '<div class="msg-time">' + (time ? time : '') +
+        (m.model && role === "assistant" ? '<span class="msg-model">' + escHtml(m.model) + '</span>' : '') +
+        (m.hidden ? '<span class="hidden-mark">hidden in ChatGPT</span>' : '') +
+      '</div>' +
+    '</div></div>';
+}
+
+// A message plus, when it has them, the other versions of the conversation from this point
+function renderMessage(m) {
+  if (isMetadataMessage(m)) return "";
+  var hasAlts = m.alternatives && m.alternatives.length > 0;
+  var own = (m.hidden && !showHidden) ? "" : renderBody(m);
+  if (!hasAlts) return own;
+  var id = "car-" + (++carouselSeq);
+  var total = m.alternatives.length + 1;
+  var attrs = ' data-label-0="Version kept in the chat"';
+  var versions = '<div class="branch-version" data-v="0" style="display:block;">' + own + '</div>';
+  for (var ai = 0; ai < m.alternatives.length; ai++) {
+    var alt = m.alternatives[ai];
+    var inner = "";
+    var count = 1;
+    if (alt.messages && alt.messages.length) {
+      count = alt.messages.length;
+      for (var k = 0; k < alt.messages.length; k++) inner += renderMessage(alt.messages[k]);
+    } else {
+      inner = renderBody({ role: alt.role, text: alt.text, timestamp: alt.timestamp, model: alt.model });
+    }
+    attrs += ' data-label-' + (ai + 1) + '="Other version · ' + count + ' message' + (count > 1 ? 's' : '') + '"';
+    versions += '<div class="branch-version" data-v="' + (ai + 1) + '" style="display:none;">' + inner + '</div>';
+  }
+  return '<div class="branch-wrap" id="' + id + '" data-current="0" data-total="' + total + '"' + attrs + '>' +
+    '<div class="branch-bar"><button type="button" onclick="branchNav(\'' + id + '\',-1)" aria-label="Previous version">&lt;</button>' +
+    '<span class="branch-count">1/' + total + '</span>' +
+    '<button type="button" onclick="branchNav(\'' + id + '\',1)" aria-label="Next version">&gt;</button>' +
+    '<span class="branch-label">Version kept in the chat</span></div>' +
+    versions + '</div>';
+}
+
+document.addEventListener("change", function(e) {
+  if (e.target && e.target.id === "show-hidden") {
+    showHidden = e.target.checked;
+    if (currentConvId) { var sc = document.getElementById("chat-messages").scrollTop; openConversation(currentConvId); document.getElementById("chat-messages").scrollTop = sc; }
+  }
+});
+
+function branchNav(carId, direction) {
+  var car = document.getElementById(carId);
+  if (!car) return;
+  var total = parseInt(car.getAttribute("data-total"), 10);
+  var next = parseInt(car.getAttribute("data-current"), 10) + direction;
   if (next < 0) next = total - 1;
   if (next >= total) next = 0;
-
-  // Hide current, show next
-  var versions = carousel.querySelectorAll(".branch-version");
-  for (var i = 0; i < versions.length; i++) {
-    versions[i].style.display = i === next ? "block" : "none";
+  var kids = car.children;
+  for (var i = 0; i < kids.length; i++) {
+    if (kids[i].classList.contains("branch-version")) kids[i].style.display = kids[i].getAttribute("data-v") === String(next) ? "block" : "none";
   }
-  carousel.setAttribute("data-current", next);
-
-  // Update indicator
-  var ind = document.getElementById("branch-ind-" + msgIdx);
-  if (ind) ind.textContent = (next + 1) + "/" + total;
-
-  // Update model badge
-  var msgEl = carousel.closest(".message");
-  if (msgEl) {
-    var models = msgEl.querySelectorAll("[class^='msg-model branch-model-']");
-    for (var i = 0; i < models.length; i++) {
-      models[i].style.display = i === next ? "inline-block" : "none";
-    }
+  car.setAttribute("data-current", next);
+  var bar = car.querySelector(".branch-bar");
+  if (bar) {
+    bar.querySelector(".branch-count").textContent = (next + 1) + "/" + total;
+    bar.querySelector(".branch-label").textContent = car.getAttribute("data-label-" + next) || "";
   }
 }
 
-function branchPrev(msgIdx) { branchNav(msgIdx, -1); }
-function branchNext(msgIdx) { branchNav(msgIdx, 1); }
-
-// Keyboard navigation for branches
+// Left and right arrow keys switch versions of the branch nearest the middle of the screen
 document.addEventListener("keydown", function(e) {
-  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-    // Find all carousels in view
-    var carousels = document.querySelectorAll(".branch-carousel");
-    if (carousels.length === 0) return;
-    // Find the one most visible (closest to viewport center)
-    var viewCenter = window.innerHeight / 2;
-    var closest = null;
-    var closestDist = Infinity;
-    for (var i = 0; i < carousels.length; i++) {
-      var rect = carousels[i].getBoundingClientRect();
-      var dist = Math.abs(rect.top + rect.height / 2 - viewCenter);
-      if (dist < closestDist) { closestDist = dist; closest = carousels[i]; }
-    }
-    if (closest) {
-      var msgIdx = parseInt(closest.getAttribute("data-msg"));
-      branchNav(msgIdx, e.key === "ArrowLeft" ? -1 : 1);
-      e.preventDefault();
-    }
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  var cars = document.querySelectorAll("#chat-messages .branch-wrap");
+  var mid = window.innerHeight / 2, best = null, bestDist = Infinity;
+  for (var i = 0; i < cars.length; i++) {
+    var r = cars[i].getBoundingClientRect();
+    if (r.height === 0) continue;
+    var d = r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid));
+    if (d <= bestDist) { bestDist = d; best = cars[i]; }
   }
+  if (best) { branchNav(best.id, e.key === "ArrowLeft" ? -1 : 1); e.preventDefault(); }
 });
 
 // ===== UTILS =====
@@ -1304,15 +1412,15 @@ function renderMarkdown(text) {
   // Inline code
   s = s.replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:3px;font-size:0.88em;">$1</code>');
   // Code blocks
-  s = s.replace(/```[\w]*\n([\s\S]*?)```/g, '<pre style="background:rgba(0,0,0,0.3);padding:10px 12px;border-radius:8px;overflow-x:auto;font-size:0.85em;margin:8px 0;">$1</pre>');
+  s = s.replace(/```[\w]*\n([\s\S]*?)```/g, '<pre style="background:rgba(0,0,0,0.3);padding:10px 12px;border-radius: 2px;overflow-x:auto;font-size:0.85em;margin:8px 0;">$1</pre>');
   // Lists (- or *)
   s = s.replace(/^[\-\*] (.+)$/gm, '<span style="display:block;padding-left:1.2em;text-indent:-0.8em;">• $1</span>');
   // Numbered lists
   s = s.replace(/^(\d+)\. (.+)$/gm, '<span style="display:block;padding-left:1.2em;text-indent:-1.2em;">$1. $2</span>');
   // Links
-  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">$1</a>');
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">$1</a>');
   // Plain URLs
-  s = s.replace(/(^|[^"=])(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;word-break:break-all;">$2</a>');
+  s = s.replace(/(^|[^"=])(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--accent);word-break:break-all;">$2</a>');
   return s;
 }
 

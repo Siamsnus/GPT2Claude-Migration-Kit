@@ -1,178 +1,80 @@
-# GPT→Claude Migration Kit
+# GPT2Claude Migration Kit
 
-Export everything from ChatGPT — memories, conversations, and custom instructions — and bring it to Claude.
+Export everything from ChatGPT (conversations, memories, custom instructions, Library files and generated images) and bring it to Claude.
 
-**No extensions. No install. No data leaves your browser.**
+Free, open source, and it runs in your browser. Nothing is uploaded anywhere.
 
-🌐 **[Use the tool → gpt2claude.com](https://gpt2claude.com)**
+**Use it: [gpt2claude.com](https://gpt2claude.com)** · current version **3.0.0**
 
----
+## What it exports
 
-## What it does
-
-| Export | Description | Output file |
+| Export | What you get | File |
 | --- | --- | --- |
-| 🧠 **Memories** | Every fact ChatGPT memorized about you | `chatgpt_memories.md` |
-| 💬 **Conversations** | Every chat including projects, with full message history, timestamps, model info | `chatgpt_all_conversations.json` |
-| ⚙️ **Instructions** | Custom instructions and account settings | `chatgpt_instructions.json` |
+| Memories | Every fact ChatGPT saved about you, including project memories | `chatgpt_memories.md` |
+| Conversations | All chats: main list, archived, shared and inside projects | `chatgpt_all_conversations.json` |
+| Instructions | Custom instructions and scheduled tasks | `chatgpt_instructions.json` |
+| Library files | Files in your ChatGPT Library, chosen by type, size, date or name | `chatgpt_library.zip` |
+| Generated images | Images ChatGPT made for you, with prompts | `chatgpt_images.zip` |
 
-No existing browser extension exports memory items or custom instructions. This tool does.
+The conversations file also keeps what most exports drop: regenerated replies and edited branches in full, reasoning summaries, attachments and the links behind citations. If something cannot be read, the tool shows a warning and records it in the file.
+
+## How to run it
+
+### Firefox: extension
+
+1. Download the signed extension from [gpt2claude.com](https://gpt2claude.com/#install) (Firefox 140 or newer).
+2. Open [chatgpt.com](https://chatgpt.com) and log in.
+3. Click the toolbar icon, then "Open export panel".
+
+### Chrome, Edge, Safari, Brave and any other browser: console script
+
+1. On [gpt2claude.com](https://gpt2claude.com/#install), click "Copy script" (or copy [`gpt2claude-console.js`](gpt2claude-console.js) from this repo).
+2. Open [chatgpt.com](https://chatgpt.com), log in, and open the browser console (`F12`, or `Cmd+Option+J` on a Mac).
+3. If the browser warns about pasting, type `allow pasting` and press Enter.
+4. Paste the script and press Enter. The export panel opens.
+
+The console script is the same code as the extension. The bookmarklet from v2.7 is retired: the tool no longer fits in a bookmark.
 
 ## Browse your export
 
-Don't want to read raw JSON? Open the **[Conversation Viewer](https://gpt2claude.com/viewer)** in your browser. Drop any of your exported files into it:
+Open the **[Conversation Viewer](https://gpt2claude.com/viewer)** and drop your files in. It shows conversations with search and model filter, other versions of a reply side by side (arrow keys switch), reasoning, tool output, attachments and sources, plus your memories, instructions and scheduled tasks. It works offline: [download `viewer.html`](https://gpt2claude.com/viewer.html).
 
-**💬 Conversations** — drag `chatgpt_all_conversations.json`
+## Import to Claude
 
-* Browse all conversations by title and date
-* Sort by newest, oldest, alphabetical, or longest
-* Filter by model (GPT-4o, GPT-5, etc.)
-* Search across all messages instantly
-* Read conversations with rendered markdown and per-message model badges
-* Browse regenerated responses with ◀ 1/3 ▶ carousel (use arrow keys!)
-* Project conversations shown with project badge
+1. **Memories first.** Upload `chatgpt_memories.md` to [claude.ai](https://claude.ai) and ask Claude to read every item and remember these facts about you.
+2. **Instructions.** Paste your custom instructions into Claude's personal preferences or a Project's instructions.
+3. **Conversations.** Upload `chatgpt_all_conversations.json` and ask for a summary of your projects, decisions and personal context. For a large history, export in smaller sets with the title filter or zip the file.
 
-**🧠 Memories** — drag `chatgpt_memories.md`
+## Privacy
 
-* Browse all memorized facts in a searchable list
+- Runs in your browser and talks only to chatgpt.com, with your own login.
+- No server, no account, no tracking. Files are saved by a normal browser download.
+- The extension requests `activeTab`, `storage` and `notifications`, and declares that it collects no data.
 
-**⚙️ Settings** — drag `chatgpt_instructions.json`
+## When something breaks
 
-* View your custom instructions and account settings
+ChatGPT's internal interfaces are undocumented and change. If an export looks wrong:
 
-Drop multiple files at once or load them one at a time — the viewer auto-detects file type. Everything runs locally, no data uploaded. [Download viewer.html](https://gpt2claude.com/viewer.html) and open it offline for extra privacy.
+1. Open the **Debug** tab in the panel and click "Run API check".
+2. Click "Download diagnostic report".
+3. Attach the report to a [GitHub issue](https://github.com/siamsnus/GPT2Claude-Migration-Kit/issues).
 
-## How to use
+The report holds endpoint names, status codes, timings, counts and field names. It never contains chat text, titles, project names, file names, links or tokens.
 
-### Option A: Bookmarklet (Chrome, Brave, Edge)
+## Repository layout
 
-1. Visit **[gpt2claude.com](https://gpt2claude.com)**
-2. Drag the **GPT→Claude Export** button to your bookmark bar
-3. Go to [chatgpt.com](https://chatgpt.com) and log in
-4. Click the bookmark — a floating export panel appears
-5. Click the export buttons — files download automatically
+| Path | What it is |
+| --- | --- |
+| `extension/` | Source of the Firefox extension (not minified) |
+| `gpt2claude-console.js` | Console script, built from the extension source |
+| `build/build_console.py` | Rebuilds the console script: `python3 build/build_console.py` |
+| `viewer.html` | Conversation viewer, one self-contained file |
+| `index.html` | Landing page of gpt2claude.com |
 
-### Option B: Console paste (Firefox & any browser)
+## Notes
 
-1. Go to **[gpt2claude.com](https://gpt2claude.com)** and click **"Copy full script to clipboard"**
-2. Go to [chatgpt.com](https://chatgpt.com) and log in
-3. Press `F12` → click **Console** tab
-4. Firefox only: type `allow pasting` and press Enter
-5. Paste (`Ctrl+V`) and press Enter
-6. The export panel appears on the page
+- OpenAI's terms restrict automated extraction. This tool reads only your own data through your own session; read the terms and decide for yourself.
+- Not affiliated with OpenAI or Anthropic.
+- Memory extraction logic credited to [KylieKat17](https://github.com/KylieKat17/Migration-Kit-Discrepancy-Audit).
 
-## Importing to Claude
-
-Upload the exported files to [claude.ai](https://claude.ai) in this order. You can also use the **Claude desktop app** — click the **+** button at the bottom left, then **Add files or photos** (or press `Ctrl+U`).
-
-### Step 1: Memories first
-
-Upload `chatgpt_memories.md` with this prompt:
-
-```
-I just migrated from ChatGPT. This file contains all the facts and memories ChatGPT had stored about me. Please read through every item carefully and remember all of these facts about me. Confirm what you've learned and note if anything seems contradictory or outdated.
-```
-
-### Step 2: Conversations
-
-Upload `chatgpt_all_conversations.json` with this prompt:
-
-```
-This is my complete ChatGPT conversation history. Please analyze it and create a structured summary: (1) Key ongoing projects or topics I frequently discussed, (2) Important decisions or conclusions we reached, (3) Any personal context like my profession, interests, communication style, and preferences, (4) Anything time-sensitive or unfinished that I should pick up.
-```
-
-**Large files:** If the JSON is too big to upload (100MB+), zip it first. Claude accepts `.zip` uploads. Right-click → Send to → Compressed (zipped) folder on Windows, or Compress on Mac.
-
-### Step 3: Instructions
-
-Upload `chatgpt_instructions.json` with this prompt:
-
-```
-These are my custom instructions and settings from ChatGPT. Please review them and adapt your communication style to match my preferences. Let me know what you've noted about how I like to interact.
-```
-
-### Pro tip
-
-If you used ChatGPT mostly for casual chats and only need to migrate work-related context, just upload the memories file. That gives Claude the core facts without cluttering it with thousands of irrelevant conversations. Quality beats quantity.
-
-## Persona Editor
-
-The **[Persona Editor](https://gpt2claude.com/persona)** is a separate tool for power users. It processes your official OpenAI data export (Settings → Data controls → Export data) and extracts every memory operation from ChatGPT's internal bio tool chain — what was remembered, forgotten, or failed. Review, edit, then export a curated persona briefing. Memory extraction logic by [KylieKat17](https://github.com/KylieKat17/Migration-Kit-Discrepancy-Audit).
-
-## What to expect after migrating
-
-**Claude remembers the facts but needs time to know *you*.**
-
-Think of it like switching doctors. The new doctor has your complete medical file — every test, every diagnosis, every note. But they don't *know* you yet. That takes a few visits.
-
-Claude gets roughly **70% of what ChatGPT knew** from the import — all the facts, topics, and history. The remaining 30% is personal calibration: your communication style, when you want detail vs. brevity, your sense of humor. That builds naturally over a couple of weeks.
-
-## How it works
-
-The tool runs entirely in your browser using your existing ChatGPT login session. It calls the same internal API endpoints that the ChatGPT web app uses:
-
-* `/api/auth/session` — gets your session token
-* `/backend-api/memories` — fetches memory items
-* `/backend-api/conversations` — lists all conversations
-* `/backend-api/conversation/{id}` — fetches full conversation detail
-* `/backend-api/user_system_messages` — fetches custom instructions
-
-No data is sent anywhere. Files are saved directly to your Downloads folder.
-
-## Features
-
-**Export:**
-
-* One-click export of all conversations, memories, and custom instructions
-* Smart download filters: filter by model, date range, count limit
-* Incremental export: load previous export to skip already-downloaded conversations
-* 5-method project discovery cascade (fixes silent conversation loss)
-* Batch downloading (10 conversations at a time)
-* Truncation detection and recovery
-* Archived and shared conversation export
-* Rate limit handling with auto-retry
-
-**Viewer:**
-
-* Tabbed interface: 💬 Chats · 🧠 Memories · ⚙️ Settings
-* Multi-file drag & drop with auto-detection
-* Search across all messages
-* Sort by date, name, or length
-* Filter by model
-* Per-message model badges
-* Branch/regeneration carousel with keyboard nav
-* Markdown rendering
-* Project badges
-* Works fully offline
-
-## Planned features
-
-* **Browser extension** — Firefox addon first, then Chrome. Solves bookmarklet size limits and enables auto-updates.
-* **Image export** — Download images (uploaded photos, DALL-E generations) referenced in conversations.
-* **Import to other platforms** — Tested import prompts for Gemini, Copilot, etc.
-
-## Requirements
-
-* A ChatGPT account (Free, Plus, Team, or Enterprise)
-* A modern browser (Chrome, Firefox, Edge, Brave)
-* That's it
-
-## Limitations
-
-* Uses undocumented OpenAI endpoints that may change without notice
-* Large accounts (1000+ conversations) may take 15-30 minutes
-* Rate limiting may occur — the tool handles this automatically with retry logic
-* This tool is not affiliated with OpenAI or Anthropic
-* OpenAI's Terms of Use prohibit automated data extraction — see [our FAQ](https://gpt2claude.com/#faq) for details
-
-## Contributing
-
-Found a bug? Endpoint changed? PRs welcome. This is a community tool.
-
-## License
-
-MIT — do whatever you want with it.
-
----
-
-**Built with [Claude](https://claude.ai) by [Siamsnus](https://www.siamsnus.com)** · **[gpt2claude.com](https://gpt2claude.com)**
+MIT License. Built with Claude by [Siamsnus](https://www.siamsnus.com).
