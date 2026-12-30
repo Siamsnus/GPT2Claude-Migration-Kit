@@ -187,6 +187,21 @@ async function run(browser){
   assert.equal(await page.locator("#memory-list .memory-item").count(),1);
   await guideShot("check","#panel-memories","#memory-search",190);
   console.log("Sample memories passed. Export, viewer and search.");
+  // Exercise the instructions for people who already have an OpenAI ZIP.
+  await page.goto(web+"/viewer");
+  const archiveChat=(id,title,content)=>({id,title,mapping:{
+    root:{parent:null,children:["message"]},
+    message:{parent:"root",children:[],message:{author:{role:"user"},content:{content_type:"text",parts:[content]}}}
+  }});
+  await load("#file-input",[
+    file("conversations-001.json",[archiveChat("trip","Kyoto","Which bookshops are near the river?")]),
+    file("conversations-002.json",[archiveChat("packing","Packing","Can I pack two cameras?")])
+  ]);
+  assert.equal(await page.locator(".convo-item").count(),2);
+  await page.locator("#search-box").fill("bookshops");
+  await page.locator(".search-result").first().press("Enter");
+  assert.equal(await page.locator("#chat-title").innerText(),"Kyoto");
+  console.log("Two sample OpenAI conversation files opened and searched together.");
   if (capture) {
     await page.goto(web+"/build/artwork.html");
     await page.locator("figure img").evaluate(img=>img.decode());
@@ -203,6 +218,21 @@ async function run(browser){
     assert.equal(await page.locator("#firefox-download").getAttribute("href"),release);
   }
   assert.equal(await page.locator(".pending").count(),0);
+  const questions=await page.locator("#faq details").evaluateAll(items=>items.map(item=>({
+    name:item.querySelector("summary").textContent,
+    text:item.querySelector("p").textContent
+  })));
+  const graph=JSON.parse(await page.locator('script[type="application/ld+json"]').textContent())["@graph"];
+  const faq=graph.find(item=>item["@type"]==="FAQPage");
+  assert.deepEqual(questions,faq.mainEntity.map(q=>({name:q.name,text:q.acceptedAnswer.text})));
+  assert.equal(await page.locator("h1").count(),1);
+  assert.equal(await page.locator('link[rel=canonical]').getAttribute("href"),"https://gpt2claude.com/");
+  for(const link of await page.locator(".hero .stat").all()){
+    const target=await link.getAttribute("href");
+    await link.click();
+    assert.ok(await page.locator(target).isVisible());
+  }
+  console.log("Homepage headings, canonical URL, shortcuts and visible FAQ parity passed.");
   assert.ok(await page.locator("#start").isVisible());
   await page.locator('.hero [href="#install"]').click();
   await page.locator("#install:visible").waitFor();
@@ -226,9 +256,18 @@ async function run(browser){
   assert.equal(await selected(),"install-safari");
   for(const width of [1366,390,320]){
     await page.setViewportSize({width,height:844});
+    await page.locator("#faq details").evaluateAll(items=>items.forEach(item=>item.open=true));
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,"Expanded FAQ overflow at "+width);
+    await page.locator("#faq details").evaluateAll(items=>items.forEach(item=>item.open=false));
     if(process.env.PREVIEW_DIR) {
+      await page.locator('.hero a[href="#start"]').click();
+      await page.locator("#start:visible").waitFor();
       await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:path.join(process.env.PREVIEW_DIR,"homepage-"+width+".png")});
+      for(const name of ["exports","history","import","archive","faq"]){
+        await page.locator("#"+name).screenshot({path:path.join(process.env.PREVIEW_DIR,name+"-"+width+".png")});
+      }
+      await page.locator('.hero a[href="#install"]').click();
     }
     for(const name of guides){
       await page.locator("#install-"+name).click();
