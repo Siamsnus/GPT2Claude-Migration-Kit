@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit — Export Engine v3.0.0
+// GPT2Claude Migration Kit — Export Engine v3.0.1
 // Core export logic — all API interaction happens here
 // Fixes: current_node traversal, batch ID matching, shared pagination,
 //        rich content handling, successfulIds tracking, truncation recovery
@@ -8,7 +8,7 @@
 var G2C = (function() {
   "use strict";
 
-  var VERSION = "3.0.0";
+  var VERSION = "3.0.1";
   var BUILD = "";
   var _curMapping = null, _curPath = null, _inBranch = 0; // mapping of the chat being processed, for fragment checks
   var BATCH_SIZE = 10;
@@ -254,6 +254,23 @@ var G2C = (function() {
   }
 
   // ── Export Memories ──
+  // ChatGPT has stored memory dates as seconds, milliseconds and ISO text at different times.
+  function memoryDate(v) {
+    if (v === null || v === undefined || v === "") return null;
+    var d = null;
+    if (typeof v === "number" || /^\d+(\.\d+)?$/.test(String(v))) {
+      var n = Number(v);
+      if (n > 0) d = new Date(n < 1e11 ? n * 1000 : n);
+    } else {
+      d = new Date(String(v));
+    }
+    if (!d || isNaN(d.getTime())) return null;
+    var y = d.getUTCFullYear();
+    if (y < 2022 || d.getTime() > Date.now() + 86400000) return null; // ChatGPT memory did not exist before 2022
+    return d;
+  }
+  function ymd(d) { return d.toISOString().slice(0, 10); }
+
   async function exportMemories() {
     log("Fetching memories...");
     await authenticate();
@@ -263,35 +280,73 @@ var G2C = (function() {
     if (resp.status !== 200) throw new Error("Could not fetch memories (HTTP " + resp.status + ")");
     var data = await resp.json();
     var memories = data.memories || data.results || data;
+    var total = 0, warm = 0, cold = 0, dated = 0, oldest = null, newest = null;
+    var body = "";
+    if (Array.isArray(memories)) {
+      total = memories.length;
+      var rows = [];
+      for (var i = 0; i < memories.length; i++) {
+        var m = memories[i] || {};
+        var saved = memoryDate(m.created_timestamp) || memoryDate(m.created_at) || memoryDate(m.create_time);
+        var updated = memoryDate(m.last_updated) || memoryDate(m.updated_at) || memoryDate(m.update_time);
+        if (saved && updated && updated.getTime() < saved.getTime()) updated = null;
+        var latest = updated || saved, first = saved || updated;
+        if (latest) {
+          dated++;
+          if (!oldest || first < oldest) oldest = first;
+          if (!newest || latest > newest) newest = latest;
+        }
+        rows.push({ m: m, i: i, saved: saved, updated: updated, latest: latest ? latest.getTime() : -1 });
+      }
+      // Newest first. Memories without a date keep ChatGPT's order (active before older) at the end.
+      rows.sort(function(a, b) {
+        if (a.latest !== b.latest) return b.latest - a.latest;
+        var aw = a.m.status === "warm" ? 0 : 1, bw = b.m.status === "warm" ? 0 : 1;
+        return aw !== bw ? aw - bw : a.i - b.i;
+      });
+      for (var r = 0; r < rows.length; r++) {
+        var row = rows[r], mm = row.m;
+        var content = mm.content || mm.value || mm.text || mm.memory || JSON.stringify(mm);
+        var status = mm.status || "unknown";
+        if (status === "warm") warm++; else if (status === "cold") cold++;
+        var meta = [];
+        if (row.saved) meta.push("saved " + ymd(row.saved));
+        if (row.updated && (!row.saved || ymd(row.updated) !== ymd(row.saved))) meta.push("updated " + ymd(row.updated));
+        if (status === "cold") meta.push("older/less relevant");
+        if (mm.gizmo_id) meta.push("project memory");
+        // Lines after the first are indented, so a numbered list inside a memory cannot be mistaken for the next memory.
+        var text = String(content).replace(/\r\n?/g, "\n").replace(/\s+$/, "").split("\n").map(function(l, li) {
+          return li === 0 || l === "" ? l : "   " + l;
+        }).join("\n");
+        body += (r + 1) + ". " + (meta.length ? "[" + meta.join(" | ") + "] " : "") + text + "\n";
+      }
+    } else {
+      body = JSON.stringify(memories, null, 2);
+    }
     var md = "# ChatGPT Memory Export\n";
     md += "# Exported: " + new Date().toISOString() + "\n";
     md += "# Tool: GPT2Claude Migration Kit v" + VERSION + "\n";
     if (data.memory_num_tokens) {
       md += "# Tokens used: " + data.memory_num_tokens + " / " + (data.memory_max_tokens || "?") + "\n";
     }
-    md += "\n";
-    var total = 0, warm = 0, cold = 0;
-    if (Array.isArray(memories)) {
-      total = memories.length;
-      memories.sort(function(a, b) {
-        return a.status === "warm" && b.status !== "warm" ? -1 :
-               a.status !== "warm" && b.status === "warm" ? 1 : 0;
-      });
-      for (var i = 0; i < memories.length; i++) {
-        var m = memories[i];
-        var content = m.content || m.value || m.text || m.memory || JSON.stringify(m);
-        var status = m.status || "unknown";
-        if (status === "warm") warm++; else if (status === "cold") cold++;
-        md += (i + 1) + ". " + content + (status === "cold" ? " [older/less relevant]" : "") +
-          (m.gizmo_id ? " [project memory]" : "") + "\n";
-      }
-    } else {
-      md += JSON.stringify(memories, null, 2);
+    md += "# Format: 2\n";
+    if (dated > 0) {
+      md += "# Dates: " + dated + " of " + total + " memories are dated, from " + ymd(oldest) + " to " + ymd(newest) + ". Newest first.\n";
+      md += "# Note: each memory shows the date ChatGPT saved or last updated it. Old memories may be out of date.\n";
+    } else if (total > 0) {
+      md += "# Dates: ChatGPT gave no dates for these memories.\n";
     }
-    var summary = total + " memories (" + warm + " active" + (cold > 0 ? ", " + cold + " older" : "") + ")";
+    md += "\n" + body;
+    var summary = total + " memories (" + warm + " active" + (cold > 0 ? ", " + cold + " older" : "") + ")" +
+      (dated ? ", dated " + ymd(oldest).slice(0, 7) + " to " + ymd(newest).slice(0, 7) : "");
     log("Found " + summary);
+    if (total > 0) {
+      var s0 = memories[0] || {};
+      log("Memory dates: " + dated + " of " + total + (dated ? ", " + ymd(oldest) + " to " + ymd(newest) : "") +
+        " (date fields: created_timestamp " + typeof s0.created_timestamp + ", last_updated " + typeof s0.last_updated + ", updated_at " + typeof s0.updated_at + ")");
+    }
     downloadFile(md, "chatgpt_memories.md", "text/markdown");
-    return { total: total, warm: warm, cold: cold, summary: summary };
+    return { total: total, warm: warm, cold: cold, dated: dated, oldest: oldest ? ymd(oldest) : null, newest: newest ? ymd(newest) : null, summary: summary };
   }
 
   // ── Content Extraction (fix #7: handle rich/structured parts) ──

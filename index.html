@@ -23,7 +23,7 @@
 <meta name="twitter:image" content="https://gpt2claude.com/og-image.png">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"SoftwareApplication","name":"GPT2Claude Migration Kit","url":"https://gpt2claude.com/","applicationCategory":"BrowserApplication","operatingSystem":"Firefox, Chrome, Edge, Safari","softwareVersion":"3.0.0","description":"Exports ChatGPT conversations, memories, custom instructions, Library files and generated images so they can be moved to Claude. Runs entirely in the browser.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/siamsnus/GPT2Claude-Migration-Kit","author":{"@type":"Organization","name":"Siamsnus","url":"https://www.siamsnus.com"}},
+{"@type":"SoftwareApplication","name":"GPT2Claude Migration Kit","url":"https://gpt2claude.com/","applicationCategory":"BrowserApplication","operatingSystem":"Firefox, Chrome, Edge, Safari","softwareVersion":"3.0.1","description":"Exports ChatGPT conversations, memories, custom instructions, Library files and generated images so they can be moved to Claude. Runs entirely in the browser.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/siamsnus/GPT2Claude-Migration-Kit","author":{"@type":"Organization","name":"Siamsnus","url":"https://www.siamsnus.com"}},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"Is it safe to use?","acceptedAnswer":{"@type":"Answer","text":"The tool runs in your browser and talks only to chatgpt.com, with your own login. It has no server and collects nothing. Files are saved straight to your computer, and the source code is open on GitHub."}},
 {"@type":"Question","name":"Does it work in Chrome, Edge and Safari?","acceptedAnswer":{"@type":"Answer","text":"Yes. Use the console script: copy it from this page and paste it into the browser console on chatgpt.com. Firefox users can install the extension instead."}},
@@ -119,7 +119,7 @@
 
 <header class="hero">
   <div class="wrap">
-    <div class="eyebrow"><span class="led"></span>Migration Kit v3.0.0 · open source · MIT</div>
+    <div class="eyebrow"><span class="led"></span>Migration Kit v3.0.1 · open source · MIT</div>
     <h1>Move from ChatGPT to Claude. <em>Take everything with you.</em></h1>
     <p class="lede">Export your ChatGPT conversations, memories, custom instructions, Library files and generated images in a few minutes. It runs in your browser, and nothing is uploaded anywhere.</p>
     <div class="cta">
@@ -151,7 +151,7 @@
           <li>Open <a href="https://chatgpt.com" rel="noopener">chatgpt.com</a> and log in.</li>
           <li>Click the toolbar icon, then "Open export panel".</li>
         </ol>
-        <a class="btn" href="https://gpt2claude.com/downloads/gpt2claude-migration-kit-3.0.0.xpi">Download for Firefox</a>
+        <a class="btn" href="https://gpt2claude.com/downloads/gpt2claude-migration-kit-3.0.1.xpi">Download for Firefox</a>
         <p class="note">Needs Firefox 140 or newer.</p>
       </div>
       <div class="card">
@@ -179,7 +179,7 @@
     <p class="h2sub">Everything ChatGPT holds about you, in files you own.</p>
     <div class="grid3">
       <div class="tile"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
-        <h3>Memories</h3><p>Every fact ChatGPT saved about you, including project memories, as a readable file.</p></div>
+        <h3>Memories</h3><p>Every fact ChatGPT saved about you, including project memories, each with the date it was saved, newest first.</p></div>
       <div class="tile"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>
         <h3>Conversations</h3><p>All chats: main list, archived, shared and inside projects, with timestamps and models.</p></div>
       <div class="tile"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
@@ -221,7 +221,7 @@
     <div class="grid3">
       <div class="card"><span class="tag">1 · Memories</span>
         <p>Upload <code>chatgpt_memories.md</code> to <a href="https://claude.ai" rel="noopener">claude.ai</a> and say:</p>
-        <blockquote>I just moved from ChatGPT. This file holds what it had saved about me. Please read every item and remember these facts.</blockquote></div>
+        <blockquote>I just moved from ChatGPT. This file holds what it had saved about me, each item with the date it was saved. Please read every item and remember these facts. Treat old items as possibly out of date, and ask me about any that look stale.</blockquote></div>
       <div class="card"><span class="tag">2 · Instructions</span>
         <p>Paste your custom instructions into Claude's personal preferences, or into a Project's instructions. They take effect at once.</p></div>
       <div class="card"><span class="tag">3 · Conversations</span>

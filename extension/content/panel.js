@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit — Panel UI Controller v3.0.0
+// GPT2Claude Migration Kit — Panel UI Controller v3.0.1
 // Fixes: wired settings, error display, notifications, model filter
 // v2.8: branch toggle, visible warnings, Library and generated-image export
 

@@ -1,3 +1,26 @@
+# v3.0.1 Changelog (30 Dec 2026)
+
+Memory dates. Some ChatGPT memories are years old; the export now says how old each one is.
+
+## Memories
+- Each memory now shows the date ChatGPT saved it and, if it changed later, the date it was last updated: `12. [saved 2024-01-05 | updated 2025-02-01] ...`
+- Memories are ordered newest first. Memories without a date come last
+- The file header gives the date range and notes that old memories may be out of date
+- The tags for older and project memories moved into the same bracket as the dates
+- Later lines of a multi-line memory are indented, so a numbered list inside a memory can no longer be read as the next memory (`# Format: 2` in the header)
+
+## Viewer
+- Shows the saved and updated dates on each memory
+- Sort memories by file order, newest or oldest, and filter by age (last 12 months, older than 1, 2 or 3 years)
+- The main pane follows the search, sort and age filter
+- Fixed: the project tag was not recognised in files from 3.0.0 and earlier
+- Files from earlier versions still load
+
+## Import
+- The suggested prompt for memories now tells Claude that items are dated and old ones may be stale
+
+---
+
 # v3.0.0 Changelog (30 Dec 2026)
 
 First release since April. ChatGPT changed several internal interfaces; the tool was rebuilt and tested against a live account (3,816 conversations, 126 Library files, 220 generated images).

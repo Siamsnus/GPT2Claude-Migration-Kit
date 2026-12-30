@@ -36,7 +36,7 @@ Export everything from ChatGPT (conversations, memories, custom instructions, Li
 
 | Export | What you get | File |
 | --- | --- | --- |
-| Memories | Every fact ChatGPT saved about you, including project memories | `chatgpt_memories.md` |
+| Memories | Every fact ChatGPT saved about you, including project memories, each with the date it was saved | `chatgpt_memories.md` |
 | Conversations | All chats: main list, archived, shared and inside projects | `chatgpt_all_conversations.json` |
 | Instructions | Custom instructions and scheduled tasks | `chatgpt_instructions.json` |
 | Library files | Files in your ChatGPT Library, chosen by type, size, date or name | `chatgpt_library.zip` |
@@ -67,7 +67,7 @@ Open the **[Conversation Viewer](https://gpt2claude.com/viewer)** and drop your 
 
 ## Import to Claude
 
-1. **Memories first.** Upload `chatgpt_memories.md` to [claude.ai](https://claude.ai) and ask Claude to read every item and remember these facts about you.
+1. **Memories first.** Upload `chatgpt_memories.md` to [claude.ai](https://claude.ai) and ask Claude to read every item and remember these facts about you. Each memory carries the date it was saved, so tell Claude to treat old ones as possibly out of date.
 2. **Instructions.** Paste your custom instructions into Claude's personal preferences or a Project's instructions.
 3. **Conversations.** Upload `chatgpt_all_conversations.json` and ask for a summary of your projects, decisions and personal context. For a large history, export in smaller sets with the title filter or zip the file.
 
