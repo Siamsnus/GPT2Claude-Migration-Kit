@@ -723,22 +723,44 @@ function processConversations(content) {
 // ===== PROCESS MEMORIES =====
 function processMemories(content) {
   memories = [];
-  var lines = content.split("\n");
+  var lines = content.split(/\r?\n/);
+  var numbered = lines.some(function(l) { return /^1\.\s/.test(l); });
+  var cur = null, expect = 1;
+  var push = function() { if (cur !== null && cur.trim()) memories.push(cur.replace(/\s+$/, "")); cur = null; };
   for (var i = 0; i < lines.length; i++) {
-    var line = lines[i].trim();
-    // Skip headers and empty lines
-    if (!line || line.charAt(0) === "#") continue;
-    // Strip leading number (e.g. "1. " or "42. ")
-    var cleaned = line.replace(/^\d+\.\s*/, "");
-    if (cleaned.length > 0) {
-      memories.push(cleaned);
+    var line = lines[i].replace(/\s+$/, "");
+    if (numbered) {
+      // A memory starts at the next expected number. Anything else belongs to the
+      // memory above it, so lists and headings inside one memory stay together.
+      var m = line.match(/^(\d+)\.\s+(.*)$/);
+      if (m && Number(m[1]) === expect) { push(); cur = m[2]; expect++; }
+      else if (cur !== null) cur += "\n" + line;
+      // lines before the first memory are the file header
+    } else {
+      var t = line.trim();
+      if (t && t.charAt(0) !== "#") memories.push(t);
     }
   }
+  push();
 
   document.getElementById("memory-stats").textContent = memories.length + " memories";
   renderMemoryList();
   setupMemorySearch();
   loadedTypes.memories = true;
+}
+
+// Tags the export adds to a memory, shown as small labels
+function memoryHtml(text, filter) {
+  var tags = "";
+  var body = text;
+  if (/\s*\[older\/less relevant\]\s*$/.test(body)) { body = body.replace(/\s*\[older\/less relevant\]\s*$/, ""); tags += '<span class="hidden-mark">older</span>'; }
+  if (/^\[project memory\]\s*/.test(body)) { body = body.replace(/^\[project memory\]\s*/, ""); tags += '<span class="hidden-mark">project</span>'; }
+  var html = escHtml(body);
+  if (filter) {
+    var re = new RegExp("(" + escRegExp(escHtml(filter)) + ")", "gi");
+    html = html.replace(re, '<mark style="background:var(--accent-dim);color:var(--accent);padding:0 2px;">$1</mark>');
+  }
+  return { html: html, tags: tags };
 }
 
 function renderMemoryList(filter) {
@@ -750,13 +772,8 @@ function renderMemoryList(filter) {
   for (var i = 0; i < memories.length; i++) {
     if (f && memories[i].toLowerCase().indexOf(f) === -1) continue;
     shown++;
-    var text = escHtml(memories[i]);
-    if (f) {
-      // Highlight matches
-      var re = new RegExp("(" + escRegExp(escHtml(filter)) + ")", "gi");
-      text = text.replace(re, '<mark style="background:var(--accent-dim);color:var(--accent);border-radius:2px;padding:0 2px;">$1</mark>');
-    }
-    html += '<div class="memory-item"><div class="memory-num">#' + (i + 1) + '</div>' + text + '</div>';
+    var mh = memoryHtml(memories[i], f ? filter : "");
+    html += '<div class="memory-item"><div class="memory-num">#' + (i + 1) + mh.tags + '</div><div style="white-space:pre-line;">' + mh.html + '</div></div>';
   }
 
   if (!html) html = '<div style="color:var(--text-faint);font-size:0.85rem;padding:20px;text-align:center;">No memories found' + (f ? ' matching "' + escHtml(filter) + '"' : '') + '.</div>';
@@ -794,7 +811,7 @@ function showMemoryMain() {
       '<p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:20px;">' + memories.length + ' facts ChatGPT memorized about you. Search and filter in the sidebar.</p>' +
       '<div style="display:grid;gap:10px;">' + memories.map(function(m, i) {
         return '<div style="background:var(--surface);border:1px solid var(--border);border-radius: 2px;padding:14px 16px;font-size:0.88rem;line-height:1.6;">' +
-          '<span style="font-family:var(--mono);font-size:0.7rem;color:var(--text-faint);">#' + (i+1) + '</span> ' + escHtml(m) + '</div>';
+          '<div style="font-family:var(--mono);font-size:0.7rem;color:var(--text-faint);margin-bottom:4px;">#' + (i+1) + memoryHtml(m, "").tags + '</div><div style="white-space:pre-line;">' + memoryHtml(m, "").html + '</div></div>';
       }).join("") + '</div></div>';
   }
 }
