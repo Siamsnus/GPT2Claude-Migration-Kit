@@ -1,0 +1,166 @@
+// Runs against a synthetic, offline page in a temporary Playwright profile.
+const {chromium}=require("playwright");
+const fs=require("node:fs");
+const path=require("node:path");
+const assert=require("node:assert/strict");
+const root=path.resolve(__dirname,"..");
+const read=name=>fs.readFileSync(path.join(root,name),"utf8");
+const capture=process.argv.includes("--screenshots");
+const screenshot=name=>path.join(root,"docs/img",name+".png");
+const fixture=(id,title,messages,update_time=1767142800)=>({id,title,update_time,model:"GPT-5",messages:messages.map(([role,content,alternatives])=>({role,content,alternatives}))});
+const data={format_version:8,tool:"GPT2Claude Migration Kit v3.0.2",conversations:[
+  fixture("team's-notes","A weekend in Kyoto",[
+    ["user","We have two days in Kyoto. Can we fit a walk along the river between the bookshops and dinner?"],
+    ["assistant","**Saturday · Along the Kamo River**\n\nStart at the used bookshops on Teramachi. Walk east to the river and follow the path south. Cross at Shijo before dinner in Gion.",[{content:"Try a quiet walk north from Sanjo instead."}]],
+    ["user","What should we leave for Sunday morning?"],
+    ["assistant","Visit the gardens at Nanzen-ji before the crowds arrive. Then follow the canal north toward the Philosopher’s Path."]
+  ]),
+  fixture("second","Film stocks for low light",[["user","Compare two film stocks for night photography."],["assistant","Which format are you shooting?"]],1767056400),
+  fixture("third","Winter reading list",[["user","Find a short Japanese novel for the train."]],1766969999),
+  fixture("fourth","Packing a carry-on",[["user","Help me pack a carry-on for four days."]],1766883599),
+  fixture("fifth","A walking map of Gion",[["user","List three landmarks to look for."]],1766797199)
+]};
+const file=(name,body)=>({name,mimeType:"application/json",buffer:Buffer.from(typeof body==="string"?body:JSON.stringify(body))});
+async function run(browser){
+  const context=await browser.newContext({offline:true,serviceWorkers:"block",acceptDownloads:false,viewport:{width:1120,height:740},timezoneId:"UTC",locale:"en-US"});
+  const web="https://review.invalid";
+  const routes=new Map([
+    [web+"/",["text/html",read("index.html")]],
+    [web+"/build/artwork.html",["text/html",read("build/artwork.html")]],
+    [web+"/viewer",["text/html",read("viewer.html")]],
+    [web+"/gpt2claude-console.js",["application/javascript",read("gpt2claude-console.js")]],
+    ["https://chatgpt.com/",["text/html","<html><body></body></html>"]]
+  ]);
+  await context.route("**/*",route=>{
+    const url=new URL(route.request().url());
+    const item=routes.get(url.origin+url.pathname);
+    if(item)return route.fulfill({status:200,contentType:item[0]+"; charset=utf-8",body:item[1]});
+    if(url.origin===web && /^\/docs\/img\/(panel|viewer|banner)\.png$/.test(url.pathname)){
+      return route.fulfill({path:path.join(root,url.pathname),contentType:"image/png"});
+    }
+    return route.abort();
+  });
+  const page=await context.newPage();
+  page.setDefaultTimeout(5500);
+  const errors=[],alerts=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  page.on("dialog",async d=>{alerts.push(d.message());await d.dismiss();});
+  await page.goto(web+"/viewer");
+  const load=async(selector,input)=>{
+    await page.locator(selector).setInputFiles(input);
+    await page.evaluate(()=>readQueue);
+  };
+  await load("#file-input",file("broken.json",'{"conversations":['));
+  assert.match(alerts.pop(),/Invalid JSON/);
+  assert.ok(await page.locator(".file-btn").isVisible());
+  await load("#file-input",file("chats.json",data));
+  assert.equal(await page.locator(".convo-item").count(),5);
+  assert.equal(await page.locator(".convo-item[onclick]").count(),0);
+  await page.locator(".convo-item").first().click();
+  assert.equal(await page.locator("#chat-title").innerText(),data.conversations[0].title);
+  if(capture)await page.screenshot({path:screenshot("viewer"),animations:"disabled"});
+  await page.locator("#search-box").fill("bookshops");
+  await page.locator(".search-result").first().press("Enter");
+  assert.equal(await page.locator("#chat-title").innerText(),data.conversations[0].title);
+  const fresh=fixture("second","Updated title",[["user","Updated message"]],1767142910);
+  const next=fixture("new","New chat",[["user","Another note"]]);
+  await load("#file-input-more",[file("more.json",[fresh,next]),file("older.json",[data.conversations[1]])]);
+  assert.equal(await page.locator(".convo-item").count(),6);
+  assert.ok(await page.locator("#convo-list").getByText("Updated title").isVisible());
+  await load("#file-input-more",file("invalid.json","not json"));
+  assert.match(alerts.pop(),/Invalid JSON/);
+  assert.equal(await page.locator(".convo-item").count(),6);
+  console.log("Viewer passed. Invalid JSON, selection, search, keyboard, multi-file merge and revision ordering.");
+  for(const variant of ["extension","console"]){
+    await page.goto("https://chatgpt.com/");
+    await page.setViewportSize({width:1120,height:1050});
+    await page.evaluate(()=>{
+      localStorage.clear();
+      window.saved=[];
+      window.blobs=[];
+      URL.createObjectURL=blob=>{blobs.push(blob);return "blob:mock";};
+      HTMLAnchorElement.prototype.click=function(){};
+      let open;
+      window.browser={runtime:{onMessage:{addListener:listener=>open=listener},
+        sendMessage:async msg=>{if(msg.type==="saveExport")saved.push(msg);return msg.type==="saveExport"?{success:true}:null;},
+        getURL:()=>"#"}};
+      window.launch=()=>open({action:"openPanel"});
+      window.fetch=async(url,init)=>{
+        const u=new URL(url), p=u.pathname;
+        let result={items:[]};
+        if(p.includes("/auth/session"))result={accessToken:"test"};
+        if(p.includes("/accounts/check/"))result={accounts:{a:{account:{account_id:"test-account"}}}};
+        if(p.endsWith("/conversations") && !u.searchParams.get("is_archived") && u.searchParams.get("offset")==="0"){
+          result={items:[{id:"sample",title:"Kyoto",update_time:1767142800}],total:1};
+        }
+        if(p.endsWith("/batch")){
+          if(window.blockBatch)return new Promise((resolve,reject)=>init.signal.addEventListener("abort",()=>reject(new DOMException("Cancelled","AbortError"))));
+          result=[{id:"sample",current_node:"q",mapping:{q:{parent:null,children:[],message:{author:{role:"user"},content:{content_type:"text",parts:["Weekend in Kyoto"]}}}}}];
+        }
+        return Response.json(result);
+      };
+    });
+    if(variant==="extension"){
+      await page.addStyleTag({content:read("extension/content/panel.css")});
+      for(const name of ["engine","panel"])await page.addScriptTag({content:read("extension/content/"+name+".js")});
+      await page.evaluate(()=>launch());
+    }else await page.addScriptTag({content:read("gpt2claude-console.js")});
+    const panel=page.locator("#g2c-panel");
+    await panel.waitFor();
+    if(capture && variant==="extension")await panel.screenshot({path:screenshot("panel"),animations:"disabled"});
+    if(capture && variant==="console"){
+      await page.evaluate(()=>document.body.style.background="#101010");
+      await page.locator("#g2c-btn-convos").click();
+      await page.locator("#g2c-btn-download").waitFor();
+      await panel.screenshot({path:path.join(root,"console.png"),animations:"disabled"});
+    }
+    if(!capture || variant!=="console")await page.locator("#g2c-btn-convos").click();
+    await page.evaluate(()=>window.blockBatch=true);
+    await page.locator("#g2c-btn-download").click();
+    await page.locator("#g2c-stop").click();
+    await page.locator("#g2c-filter-summary").getByText("Cancelled.",{exact:false}).waitFor();
+    await page.evaluate(()=>window.blockBatch=false);
+    await page.locator("#g2c-btn-download").click();
+    await page.locator("#g2c-confirm-save").waitFor();
+    const historySize=()=>page.evaluate(v=>v==="extension"?saved.length:(JSON.parse(localStorage.getItem("gpt2claude_kit")||"{}").exportHistory||[]).length,variant);
+    assert.equal(await historySize(),0);
+    await page.locator("#g2c-redownload").click();
+    assert.equal(await historySize(),0);
+    assert.equal(await page.evaluate(()=>blobs.length),2);
+    await page.locator("#g2c-confirm-save").click();
+    await page.getByText("Saved to history").waitFor();
+    assert.equal(await historySize(),1);
+    await page.locator('[data-tab="diag"]').click();
+    await page.locator("#g2c-btn-diagreport").click();
+    const report=await page.locator("#g2c-report-review pre").innerText();
+    await page.locator("#g2c-save-report").click();
+    assert.equal(await page.evaluate(()=>blobs.at(-1).text()),report);
+    console.log(variant+" passed. Cancel, retry, confirm once and save exact diagnostic preview.");
+  }
+  if (capture) {
+    await page.goto(web+"/build/artwork.html");
+    await page.locator("figure img").evaluate(img=>img.decode());
+    await page.setViewportSize({width:1280,height:360});
+    await page.screenshot({path:screenshot("banner")});
+    await page.setViewportSize({width:1200,height:630});
+    await page.screenshot({path:path.join(root,"og-image.png")});
+  }
+  await page.goto(web+"/");
+  for(const width of [1366,390,320]){
+    await page.setViewportSize({width,height:844});
+    if(process.env.PREVIEW_DIR) await page.screenshot({path:path.join(process.env.PREVIEW_DIR,"homepage-"+width+".png")});
+    const actual=await page.evaluate(()=>document.documentElement.scrollWidth);
+    assert.equal(actual,width,"Homepage width at "+width);
+  }
+  await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{value:{writeText:async s=>window.copied=s}}));
+  await page.locator("#copy-script").click();
+  await page.waitForFunction(()=>window.copied);
+  assert.equal(await page.evaluate(()=>window.copied),read("gpt2claude-console.js"));
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(alerts,[]);
+  console.log("Homepage passed. Clipboard parity and three viewport widths. No page errors.");
+}
+(async()=>{
+  const browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.BROWSER_PATH});
+  try { await run(browser); } finally { await browser.close(); }
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -25,7 +25,7 @@ shim=r'''
       try { mem = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { mem = {}; }
       return mem;
     }
-    function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); return true; } catch (e) { mem = null; return false; } }
     var DEFAULTS = { autoIncrement: true, includeArchived: true, includeShared: true, includeBranches: true, includeThinking: true, includeAccountDetails: false, notifyComplete: false };
     function handle(m) {
       var d = load();
@@ -33,15 +33,15 @@ shim=r'''
       if (m.type === "getPreviousIds") return d.exportedIds || {};
       if (m.type === "getSettings") return d.settings || DEFAULTS;
       if (m.type === "getLastExport") return (d.exportHistory && d.exportHistory[0]) || null;
-      if (m.type === "saveSettings") { d.settings = m.settings; save(); return { success: true }; }
-      if (m.type === "clearHistory") { d.exportHistory = []; d.exportedIds = {}; save(); return { success: true }; }
+      if (m.type === "saveSettings") { d.settings = m.settings; return { success: save() }; }
+      if (m.type === "clearHistory") { d.exportHistory = []; d.exportedIds = {}; return { success: save() }; }
       if (m.type === "saveExport") {
         var h = d.exportHistory || [];
         h.unshift({ date: new Date().toISOString(), conversations: m.count || 0, errors: m.errors || 0, size: m.size || "0 KB", type: m.exportType || "Full export" });
         d.exportHistory = h.slice(0, 20);
         var ids = d.exportedIds || {};
-        for (var i = 0; m.successfulIds && i < m.successfulIds.length; i++) ids[m.successfulIds[i]] = true;
-        d.exportedIds = ids; save(); return { success: true };
+        (m.revisions || []).forEach(function(row) { ids[row.key] = row.revision; });
+        d.exportedIds = ids; return { success: save() };
       }
       return null; // "notify" and anything else: nothing to do without an extension
     }
@@ -55,7 +55,7 @@ shim=r'''
 '''.replace('__CSS__',json.dumps(css))
 out=('// GPT2Claude Migration Kit v%s, console version. https://gpt2claude.com\n'
      '// Paste into the browser console on chatgpt.com while logged in. Same code as the Firefox extension.\n'
-     '// Runs only in this tab, talks only to chatgpt.com, sends nothing anywhere. MIT License.\n'
+     '// Runs in this tab. Files can also come from provider download URLs. MIT License.\n'
      '(function() {\n'%ver + shim + '\n' + engine + '\n' + panel + '\n  browser.runtime._open();\n  return "GPT2Claude Migration Kit v%s: panel opened.";\n})();\n'%ver)
-open(os.path.join(EXT,'..','gpt2claude-console.js'),'w',encoding='utf-8').write(out)
+open(os.path.join(EXT,'..','gpt2claude-console.js'),'w',encoding='utf-8',newline='\n').write(out)
 print(len(out))

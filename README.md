@@ -1,17 +1,17 @@
 <p align="center">
-  <a href="https://gpt2claude.com"><img src="docs/img/banner.png" alt="GPT2Claude Migration Kit: export everything from ChatGPT and bring it to Claude" width="100%"></a>
+  <a href="https://gpt2claude.com"><img src="docs/img/banner.png" alt="GPT2Claude Migration Kit · Bring your ChatGPT context to Claude" width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.0-ffb224?style=flat-square&labelColor=131313" alt="Version 3.0.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.2-ffb224?style=flat-square&labelColor=131313" alt="Version 3.0.2"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffb224?style=flat-square&labelColor=131313" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/Firefox-extension-ffb224?style=flat-square&labelColor=131313" alt="Firefox extension">
   <img src="https://img.shields.io/badge/Chrome%20%C2%B7%20Edge%20%C2%B7%20Safari-console%20script-ffb224?style=flat-square&labelColor=131313" alt="Console script for Chrome, Edge and Safari">
-  <img src="https://img.shields.io/badge/uploads-none-6fe08a?style=flat-square&labelColor=131313" alt="Nothing is uploaded">
+  <img src="https://img.shields.io/badge/viewer-offline-6fe08a?style=flat-square&labelColor=131313" alt="Offline viewer">
 </p>
 
 <p align="center">
-  <b><a href="https://gpt2claude.com">Get the tool</a></b> ·
+  <b><a href="https://gpt2claude.com">Website</a></b> ·
   <a href="https://gpt2claude.com/viewer">Viewer</a> ·
   <a href="#how-to-run-it">How to run it</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -19,7 +19,9 @@
 
 # GPT2Claude Migration Kit
 
-Export everything from ChatGPT (conversations, memories, custom instructions, Library files and generated images) and bring it to Claude. Free, open source, and it runs in your browser. Nothing is uploaded anywhere.
+Save ChatGPT chats, memories and instructions to your device. Browse them offline, then choose what to share with Claude. You can also export Library files and generated images.
+
+**3.0.2 is a release candidate.** The signed Firefox build is pending. [Releases](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases) will list the signed file and checksums when available. The live website can differ from this branch.
 
 <table>
   <tr>
@@ -36,72 +38,64 @@ Export everything from ChatGPT (conversations, memories, custom instructions, Li
 
 | Export | What you get | File |
 | --- | --- | --- |
-| Memories | Every fact ChatGPT saved about you, including project memories, each with the date it was saved | `chatgpt_memories.md` |
-| Conversations | All chats: main list, archived, shared and inside projects | `chatgpt_all_conversations.json` |
+| Memories | Available memories, including project entries and dates when provided | `chatgpt_memories.md` |
+| Conversations | Selected chats from the main list, archive, shared links and projects | `chatgpt_all_conversations.json` |
 | Instructions | Custom instructions and scheduled tasks | `chatgpt_instructions.json` |
 | Library files | Files in your ChatGPT Library, chosen by type, size, date or name | `chatgpt_library.zip` |
 | Generated images | Images ChatGPT made for you, with prompts | `chatgpt_images.zip` |
 
-The conversations file also keeps what most exports drop: regenerated replies and edited branches in full, reasoning summaries, attachments and the links behind citations. If something cannot be read, the tool shows a warning and records it in the file.
+Conversation files can include alternate replies, reasoning summaries, attachment references and source links. Check counts and warnings before relying on an archive. Undocumented interfaces may change and some records may be unavailable.
 
 ## How to run it
 
-### Firefox: extension
+### Browse a local export
 
-1. Download the signed extension from [gpt2claude.com](https://gpt2claude.com/#install) (Firefox 140 or newer).
-2. Open [chatgpt.com](https://chatgpt.com) and log in.
-3. Click the toolbar icon, then "Open export panel".
+Open [viewer.html](viewer.html) from a downloaded copy of this repository, or save the [hosted viewer](https://gpt2claude.com/viewer.html) for offline use. Choose a conversation JSON file, memories Markdown file or instructions JSON file. Use **Load more files** to merge conversation archives. When IDs match, the viewer favors a readable record, then the latest timestamp. **Start over** clears the current view. Source files stay unchanged.
 
-### Chrome, Edge, Safari, Brave and any other browser: console script
+For a built-in export, see [OpenAI’s data export instructions](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data). Unpack the archive first and choose a compatible conversation JSON file.
 
-1. On [gpt2claude.com](https://gpt2claude.com/#install), click "Copy script" (or copy [`gpt2claude-console.js`](gpt2claude-console.js) from this repo).
-2. Open [chatgpt.com](https://chatgpt.com), log in, and open the browser console (`F12`, or `Cmd+Option+J` on a Mac).
-3. If the browser warns about pasting, type `allow pasting` and press Enter.
-4. Paste the script and press Enter. The export panel opens.
+### Firefox
 
-The console script is the same code as the extension. The bookmarklet from v2.7 is retired: the tool no longer fits in a bookmark.
+Use a signed release on desktop Firefox 140 or later. Open ChatGPT, sign in, then use the toolbar button and **Open export panel**. Choose what to save and check the downloaded files. The [extension help](extension/help/help.html) covers filters, optional files and settings.
 
-## Browse your export
+### Console script for advanced users
 
-Open the **[Conversation Viewer](https://gpt2claude.com/viewer)** and drop your files in. It shows conversations with search and model filter, other versions of a reply side by side (arrow keys switch), reasoning, tool output, attachments and sources, plus your memories, instructions and scheduled tasks. It works offline: [download `viewer.html`](https://gpt2claude.com/viewer.html).
+The [console bundle](gpt2claude-console.js) is generated from the extension source. It runs with access to the active ChatGPT tab. Review it first and respect browser security warnings. Use the official export if you are unsure. The old bookmarklet has been retired.
 
-## Import to Claude
+## Saving and retrying
 
-1. **Memories first.** Upload `chatgpt_memories.md` to [claude.ai](https://claude.ai) and ask Claude to read every item and remember these facts about you. Each memory carries the date it was saved, so tell Claude to treat old ones as possibly out of date.
-2. **Instructions.** Paste your custom instructions into Claude's personal preferences or a Project's instructions.
-3. **Conversations.** Upload `chatgpt_all_conversations.json` and ask for a summary of your projects, decisions and personal context. For a large history, export in smaller sets with the title filter or zip the file.
+1. Scan conversations, choose the scope and check for warnings.
+2. Check that the file appears in Downloads. If the download was cancelled, choose **Download again**. You can also cancel while the file is being prepared.
+3. Select **I saved the file** to update local history. Unreadable or unverified records stay eligible for retry. After repeated rate limiting, wait before starting again.
 
-## Privacy
+The kit skips confirmed conversations only for the same account, revision and branch/summary settings. Unknown dates, ambiguous accounts and legacy ID-only records are included again. Disable skipping in Settings for a full export.
 
-- Runs in your browser and talks only to chatgpt.com, with your own login.
-- No server, no account, no tracking. Files are saved by a normal browser download.
-- The extension requests `activeTab`, `storage` and `notifications`, and declares that it collects no data.
+## Using your files with Claude
 
-## When something breaks
+- Review dated memories and remove sensitive or stale entries. Follow [Claude’s memory import guide](https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude) and check the result.
+- Copy selected preferences into your personal settings or project instructions.
+- Share relevant excerpts for context. Keep your original archive. Claude may not retain everything or recreate earlier chats.
 
-ChatGPT's internal interfaces are undocumented and change. If an export looks wrong:
+## Privacy and support
 
-1. Open the **Debug** tab in the panel and click "Run API check".
-2. Click "Download diagnostic report".
-3. Attach the report to a [GitHub issue](https://github.com/siamsnus/GPT2Claude-Migration-Kit/issues).
+Exports use your signed-in ChatGPT session. File downloads may come from provider storage. The kit has no upload service. Chat files, prompts and attachments can contain private information. Optional account details go to a separate file.
 
-The report holds endpoint names, status codes, timings, counts and field names. It never contains chat text, titles, project names, file names, links or tokens.
+Settings, history and confirmed revision identifiers are stored locally. Firefox uses extension storage. The console version uses the ChatGPT origin’s local storage, which scripts on that origin can access. Clear data in the panel’s Settings.
 
-## Repository layout
+[File an issue](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/issues) with the version, browser and a description using invented examples. Review the exact diagnostic summary in **Debug** before deciding whether to share it. Keep raw chats, unreviewed logs and account files private.
 
-| Path | What it is |
-| --- | --- |
-| `extension/` | Source of the Firefox extension (not minified) |
-| `gpt2claude-console.js` | Console script, built from the extension source |
-| `build/build_console.py` | Rebuilds the console script: `python3 build/build_console.py` |
-| `viewer.html` | Conversation viewer, one self-contained file |
-| `index.html` | Landing page of gpt2claude.com |
-| `docs/img/` | Images used in this README |
+## Development
 
-## Notes
+The Firefox code in `extension/` is the source for both versions. Use Python 3.9+ and Node.js 20+ for local checks.
 
-- OpenAI's terms restrict automated extraction. This tool reads only your own data through your own session; read the terms and decide for yourself.
-- Not affiliated with OpenAI or Anthropic.
-- Memory extraction logic credited to [KylieKat17](https://github.com/KylieKat17/Migration-Kit-Discrepancy-Audit).
+```sh
+python build/build_console.py
+node tests/export.test.cjs
+python build/release.py --check
+```
 
-MIT License. Built with Claude by [Siamsnus](https://www.siamsnus.com).
+See the [release guide](docs/releasing.md) for offline UI tests, screenshots, packaging and verification. The static site uses `index.html`, `viewer.html`, `404.html`, `og-image.png`, the console bundle and the viewer screenshot. The hosted persona editor is managed separately.
+
+## License and credits
+
+[MIT](LICENSE) · Built with Claude by Siamsnus. Memory extraction credit goes to KylieKat17. This independent project is unaffiliated with OpenAI or Anthropic. Review [OpenAI’s terms](https://openai.com/policies/row-terms-of-use/) before using automated export tools.

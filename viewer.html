@@ -288,7 +288,7 @@
   <!-- INITIAL DROP ZONE -->
   <div class="drop-zone" id="drop-zone">
     <div class="drop-zone-inner">
-      <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Export viewer v3.0</div></div>
+      <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Export viewer v3.0.2</div></div>
       <div class="dz-body">
         <h1>Read your ChatGPT export</h1>
         <p style="margin-bottom:0;">Drop your exported files here, or choose them. Everything stays on this computer.</p>
@@ -299,7 +299,7 @@
         </div>
         <button class="file-btn" type="button" onclick="document.getElementById('file-input').click()">Choose files</button>
         <input type="file" id="file-input" accept=".json,.md,.txt" multiple style="display:none">
-        <p style="font-size:0.82rem;color:var(--text-faint);margin:14px 0 0;">Several files at once is fine. Also opens ChatGPT's official export.</p>
+        <p style="font-size:0.82rem;color:var(--text-faint);margin:14px 0 0;">Load several files together. Matching chat IDs are merged, keeping the latest readable version.</p>
       </div>
       <div class="dz-foot"><span>Nothing is uploaded</span><span><a href="https://gpt2claude.com">Get the export tool</a> · <a href="viewer.html" download>Save for offline use</a></span></div>
     </div>
@@ -371,7 +371,12 @@
       <button class="add-more-btn" onclick="document.getElementById('file-input-more').click()">+ Load more files</button>
       <input type="file" id="file-input-more" accept=".json,.md,.txt" multiple style="display:none">
     </div>
-    <div class="viewer-footer" id="viewer-footer">Viewer v3.0</div>
+    <div class="viewer-footer" style="display:flex;justify-content:space-evenly;gap:10px">
+      <a href="https://gpt2claude.com/" style="color:var(--accent)">Export tool</a>
+      <a href="viewer.html" download style="color:var(--accent)">Save viewer</a>
+      <button id="clear-view" style="font:inherit;color:inherit;background:none;border:0;cursor:pointer">Start over</button>
+    </div>
+    <div class="viewer-footer" id="viewer-footer">Viewer v3.0.2</div>
   </div>
 
   <!-- MAIN CONTENT (hidden until file loaded) -->
@@ -466,6 +471,7 @@ dropZone.addEventListener("drop", function(e) {
 });
 fileInput.addEventListener("change", function() {
   if (fileInput.files.length) loadFiles(fileInput.files);
+  fileInput.value = "";
 });
 
 // "Load more files" button inside sidebar
@@ -484,49 +490,32 @@ document.addEventListener("DOMContentLoaded", function() {
   });
 });
 
+var readQueue = Promise.resolve();
+var nextChatKey = 0;
+document.getElementById("clear-view").addEventListener("click", function() {
+  if (confirm("Clear the viewer and choose new files? Your saved files stay on disk.")) location.reload();
+});
+
 function loadFiles(fileList) {
-  for (var i = 0; i < fileList.length; i++) {
-    loadFile(fileList[i]);
-  }
-}
-
-function loadFile(file) {
-  var ext = file.name.split(".").pop().toLowerCase();
-  if (ext !== "json" && ext !== "md" && ext !== "txt") {
-    alert("Unsupported file type: ." + ext + "\nPlease use .json, .md, or .txt files.");
-    return;
-  }
-
-  // Show loading state
-  if (dropZone.style.display !== "none") {
-    var sizeMB = (file.size / 1024 / 1024).toFixed(1);
-    dropZone.innerHTML = '<div class="loading"><div class="spinner"></div>' +
-      '<div style="margin-top:12px;font-size:0.95rem;font-weight:600;">Loading ' + escHtml(file.name) + '</div>' +
-      '<div style="font-size:0.78rem;color:var(--text-faint);margin-top:4px;">' + sizeMB + ' MB</div>' +
-      '<div style="width:300px;margin:16px auto 0;"><div class="segbar"><div id="load-progress"></div></div>' +
-      '<div id="load-status" style="font-size:0.75rem;color:var(--text-dim);margin-top:8px;font-family:var(--mono);">Reading file...</div></div></div>';
-  }
-
-  var reader = new FileReader();
-  reader.onprogress = function(e) {
-    if (e.lengthComputable) {
-      var pct = Math.round((e.loaded / e.total) * 100);
-      var bar = document.getElementById("load-progress");
-      var status = document.getElementById("load-status");
-      if (bar) bar.style.width = pct + "%";
-      if (status) status.textContent = "Reading file... " + pct + "%";
-    }
-  };
-  reader.onload = function(e) {
-    var bar = document.getElementById("load-progress");
-    var status = document.getElementById("load-status");
-    if (bar) bar.style.width = "100%";
-    if (status) status.textContent = "Processing...";
-    setTimeout(function() {
-      processFile(file.name, e.target.result);
-    }, 50);
-  };
-  reader.readAsText(file);
+  // Snapshot the selection before the input is cleared. Preserve order across reads.
+  Array.from(fileList).forEach(function(file) {
+    readQueue = readQueue.then(async function() {
+      if (!/\.(json|md|txt)$/i.test(file.name)) {
+        alert("Choose a .json, .md or .txt file.");
+        return;
+      }
+      var button = document.querySelector(".file-btn");
+      button.textContent = "Reading file…";
+      try {
+        var text = await file.text();
+        processFile(file.name, text);
+      } catch (_) {
+        alert("Could not read this export. Check its format and choose the file again.");
+      } finally {
+        button.textContent = "Choose files";
+      }
+    });
+  });
 }
 
 function detectFileType(filename, content) {
@@ -563,13 +552,9 @@ function detectFileType(filename, content) {
     // Instructions fallback: has tool/export_date but small
     if (data.data && Object.keys(data.data).length > 0 && !data.conversations) return "instructions";
 
-    // Default to conversations for arrays
-    if (Array.isArray(data)) return "conversations";
-
-    return "conversations";
+    return "unsupported:Unrecognized export. Choose a conversation, instructions or memory export.";
   } catch (e) {
-    // Not valid JSON — treat as memories text
-    return "memories";
+    return "unsupported:Invalid JSON. Check that the file downloaded completely.";
   }
 }
 
@@ -577,7 +562,6 @@ function processFile(filename, content) {
   var type = detectFileType(filename, content);
   if (type.indexOf("unsupported:") === 0) {
     alert(filename + "\n\n" + type.substring(12));
-    if (!conversations.length && !memories.length && !instructionsData) location.reload();
     return;
   }
 
@@ -588,8 +572,7 @@ function processFile(filename, content) {
     processInstructions(content);
     showUI("instructions");
   } else {
-    processConversations(content);
-    showUI("conversations");
+    if (processConversations(content)) showUI("conversations");
   }
 }
 
@@ -633,7 +616,13 @@ function processConversations(content) {
   // Check if this is a raw ChatGPT official export (has mapping = can extract branches directly)
   var isRawExport = raw.length > 0 && raw[0].mapping;
 
-  conversations = raw.map(function(c, idx) {
+  if (!raw.length || !raw.every(function(c) {
+    return c && typeof c === "object" && (Array.isArray(c.messages) || c.mapping || c.error);
+  })) {
+    alert("No valid conversation list found. Your current view is unchanged.");
+    return false;
+  }
+  var incoming = raw.map(function(c, idx) {
     var msgs;
     var hasBranches = false;
 
@@ -683,25 +672,42 @@ function processConversations(content) {
     if (!updateTime) updateTime = createTime;
 
     return {
-      id: c.id || c.conversation_id || Math.random().toString(36).substr(2),
-      title: c.title || "Untitled",
+      id: "chat-" + (++nextChatKey),
+      sourceId: typeof (c.id || c.conversation_id) === "string" ? (c.id || c.conversation_id) : null,
+      incomplete: !!c.error || !msgs.length,
+      title: String(c.title || "Untitled"),
       create_time: createTime, update_time: updateTime, _index: idx,
       model: c.model || c.default_model_slug || extractModel(c),
       models_used: getModelsUsed(msgs),
       project: c.project || null,
       hasBranches: hasBranches,
-      messageCount: c.message_count || msgs.length,
+      messageCount: msgs.length,
       messages: msgs
     };
   });
 
-  var withErrors = conversations.filter(function(c) { return c.messageCount === 0; }).length;
+  // External IDs are map keys only. No file-supplied ID enters markup or script.
+  var merged = new Map();
+  conversations.concat(incoming).forEach(function(chat) {
+    var key = chat.sourceId || chat;
+    var prev = merged.get(key);
+    if (!prev || (prev.incomplete !== chat.incomplete ? prev.incomplete :
+        chat.update_time > prev.update_time ||
+        (chat.update_time === prev.update_time && chat.messageCount >= prev.messageCount))) merged.set(key, chat);
+  });
+  conversations = Array.from(merged.values());
+  conversations.forEach(function(chat, i) { chat._index = i; });
+  currentConvId = null;
+  currentModelFilter = "";
+  clearTimeout(searchTimeout);
+  document.getElementById("search-box").value = "";
+  var withErrors = conversations.filter(function(c) { return c.incomplete; }).length;
   var totalMsgs = conversations.reduce(function(sum, c) { return sum + c.messageCount; }, 0);
   var branchedCount = conversations.filter(function(c) { return c.hasBranches; }).length;
   document.getElementById("sidebar-stats").innerHTML = '<div class="statgrid">' +
     '<div class="statcell"><span>Chats</span><b>' + conversations.length.toLocaleString() + '</b></div>' +
     '<div class="statcell"><span>Messages</span><b>' + totalMsgs.toLocaleString() + '</b></div>' +
-    '<div class="statcell"><span>' + (withErrors > 0 ? 'Empty' : 'Branched') + '</span><b>' + (withErrors > 0 ? withErrors : branchedCount).toLocaleString() + '</b></div></div>';
+    '<div class="statcell"><span>' + (withErrors > 0 ? 'Incomplete' : 'Branched') + '</span><b>' + (withErrors > 0 ? withErrors : branchedCount).toLocaleString() + '</b></div></div>';
 
   // Show banner for old exports without branch data
   if (exportFormatVersion < 3 && !isRawExport) {
@@ -711,14 +717,14 @@ function processConversations(content) {
 
   // Update version footer
   if (data.tool) {
-    document.getElementById("viewer-footer").textContent = "Viewer v3.0 · Export: " + data.tool;
+    document.getElementById("viewer-footer").textContent = "Viewer v3.0.2 · Export: " + data.tool;
   }
 
   renderConversationList();
-  setupSearch();
-  setupSort();
+  if (!loadedTypes.conversations) { setupSearch(); setupSort(); }
   setupModelFilter();
   loadedTypes.conversations = true;
+  return true;
 }
 
 // ===== PROCESS MEMORIES =====
@@ -1271,8 +1277,8 @@ function renderConversationList(filter) {
         }
       }
     }
-    html += '<div class="convo-item" data-id="' + c.id + '" onclick="openConversation(\'' + c.id + '\')">' +
-      '<div class="title">' + escHtml(c.title) + (c.hasBranches ? '<span class="branch-badge" title="Has other versions">ALT</span>' : '') + '</div>' +
+    html += '<div class="convo-item" tabindex="0" role="button" data-chat-key="' + c.id + '">' +
+      '<div class="title">' + escHtml(c.title) + (c.incomplete ? ' <span class="branch-badge">Incomplete</span>' : '') + (c.hasBranches ? '<span class="branch-badge" title="Has other versions">ALT</span>' : '') + '</div>' +
       '<div class="meta"><span>' + date + '</span><span>' + c.messageCount + ' msgs</span><span class="model">' + escHtml(c.models_used.length > 0 ? c.models_used.join(", ") : c.model) + '</span></div>' +
       (c.project ? '<div class="meta" style="margin-top:2px;"><span style="color:var(--green);">Project: ' + escHtml(c.project) + '</span></div>' : '') +
       (preview ? '<div class="preview">' + escHtml(preview) + '</div>' : '') +
@@ -1282,6 +1288,21 @@ function renderConversationList(filter) {
   if (!html) html = '<div style="padding:20px;color:var(--text-faint);font-size:0.85rem;">No conversations found.</div>';
   list.innerHTML = html;
 }
+
+// Activate by an internal key for both the sidebar and search results.
+["convo-list", "search-results"].forEach(function(name) {
+  var container = document.getElementById(name);
+  function activate(event) {
+    var row = event.target.closest("[data-chat-key]");
+    if (!row || !container.contains(row)) return;
+    event.preventDefault();
+    openConversation(row.dataset.chatKey);
+  }
+  container.addEventListener("click", activate);
+  container.addEventListener("keydown", function(event) {
+    if (event.key === "Enter" || event.key === " ") activate(event);
+  });
+});
 
 // ===== OPEN CONVERSATION =====
 function openConversation(id) {
@@ -1294,7 +1315,7 @@ function openConversation(id) {
   // Update sidebar active state
   var items = document.querySelectorAll(".convo-item");
   for (var i = 0; i < items.length; i++) {
-    items[i].classList.toggle("active", items[i].getAttribute("data-id") === id);
+    items[i].classList.toggle("active", items[i].dataset.chatKey === id);
   }
 
   // Header
@@ -1312,6 +1333,7 @@ function openConversation(id) {
   currentConvId = id;
   carouselSeq = 0;
   var html = "";
+  if (c.incomplete) html += '<p style="padding:16px;color:var(--accent)">This chat is incomplete. Retry the original export before relying on it.</p>';
   var hiddenCount = 0;
   for (var i = 0; i < c.messages.length; i++) {
     if (c.messages[i].hidden) hiddenCount++;
@@ -1394,10 +1416,10 @@ function runSearch(query) {
   for (var i = 0; i < results.length; i++) {
     var r = results[i];
     var snippetHtml = escHtml(r.snippet.replace(/\*\*|```|`/g, "")).replace("|||MARK|||", "<mark>").replace("|||/MARK|||", "</mark>");
-    html += '<div class="search-result" onclick="openConversation(\'' + r.convoId + '\')">' +
+    html += '<div class="search-result" tabindex="0" role="button" data-chat-key="' + r.convoId + '">' +
       '<div class="sr-title">' + escHtml(r.convoTitle) + '</div>' +
       '<div class="sr-match">' + snippetHtml + '</div>' +
-      '<div class="sr-meta">' + r.role + ' · ' + r.date + '</div>' +
+      '<div class="sr-meta">' + escHtml(r.role) + ' · ' + r.date + '</div>' +
       '</div>';
   }
 
@@ -1450,7 +1472,7 @@ function setupModelFilter() {
     opt.textContent = sortedModels[i] + " (" + models[sortedModels[i]] + ")";
     select.appendChild(opt);
   }
-  select.addEventListener("change", function() {
+  if (!loadedTypes.conversations) select.addEventListener("change", function() {
     currentModelFilter = this.value;
     renderConversationList();
   });
@@ -1631,7 +1653,7 @@ document.addEventListener("keydown", function(e) {
 // ===== UTILS =====
 function escHtml(s) {
   if (!s) return "";
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function renderMarkdown(text) {

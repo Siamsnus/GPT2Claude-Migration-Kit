@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit — Background Script v3.0.1
+// GPT2Claude Migration Kit — Background Script v3.0.2
 // Manages export history, persistent incremental IDs, settings, and notifications
 
 browser.runtime.onMessage.addListener(function(message, sender, sendResponse) {
@@ -12,9 +12,8 @@ browser.runtime.onMessage.addListener(function(message, sender, sendResponse) {
   }
 
   if (message.type === "saveExport") {
-    // 1. Save to UI history (capped at 20, no IDs stored here)
-    browser.storage.local.get("exportHistory").then(function(data) {
-      var history = data.exportHistory || [];
+    browser.storage.local.get(["exportHistory", "exportedIds"]).then(function(data) {
+      var history = (data.exportHistory || []).slice();
       history.unshift({
         date: new Date().toISOString(),
         conversations: message.count || 0,
@@ -22,21 +21,15 @@ browser.runtime.onMessage.addListener(function(message, sender, sendResponse) {
         size: message.size || "0 KB",
         type: message.exportType || "Full export"
       });
-      if (history.length > 20) history = history.slice(0, 20);
-      return browser.storage.local.set({ exportHistory: history });
-    }).then(function() {
-      // 2. Save ONLY successful IDs to persistent incremental store
-      if (message.successfulIds && message.successfulIds.length > 0) {
-        return browser.storage.local.get("exportedIds").then(function(data) {
-          var existing = data.exportedIds || {};
-          for (var i = 0; i < message.successfulIds.length; i++) {
-            existing[message.successfulIds[i]] = true;
-          }
-          return browser.storage.local.set({ exportedIds: existing });
-        });
-      }
+      var saved = Object.assign(Object.create(null), data.exportedIds || {});
+      (message.revisions || []).forEach(function(row) {
+        saved[row.key] = row.revision;
+      });
+      return browser.storage.local.set({ exportHistory: history.slice(0, 20), exportedIds: saved });
     }).then(function() {
       sendResponse({ success: true });
+    }).catch(function() {
+      sendResponse({ success: false });
     });
     return true;
   }
@@ -75,7 +68,7 @@ browser.runtime.onMessage.addListener(function(message, sender, sendResponse) {
   // ── Last Export (for popup) ──
   if (message.type === "getLastExport") {
     browser.storage.local.get("exportHistory").then(function(data) {
-      var history = data.exportHistory || [];
+      var history = (data.exportHistory || []).slice();
       sendResponse(history.length > 0 ? history[0] : null);
     });
     return true;
@@ -104,6 +97,6 @@ browser.runtime.onMessage.addListener(function(message, sender, sendResponse) {
 // Badge color when on ChatGPT
 browser.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
   if (changeInfo.status === "complete" && tab.url && tab.url.indexOf("chatgpt.com") > -1) {
-    browser.browserAction.setBadgeBackgroundColor({ color: "#e0825a", tabId: tabId });
+    browser.browserAction.setBadgeBackgroundColor({ color: "#ffb224", tabId: tabId });
   }
 });

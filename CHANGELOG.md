@@ -1,3 +1,15 @@
+# v3.0.2 Changelog (release candidate)
+
+- Read beyond short list pages, stop repeated pages and warn on mismatched totals. This includes the main, archived and shared lists.
+- Retry missing and unreadable batch entries. Mark records that fail verification as incomplete, retaining any readable messages.
+- Confirm a saved conversation file before updating local history. Skip a revision only under the same account and export options. Previously saved ID-only entries will be exported again.
+- Cancel or repeat a download. Stop after three rate-limit retries.
+- Review aggregate diagnostics before saving. Exclude arbitrary URL values, page details, response text and logs. Omit account details from conversation JSON.
+- Merge conversation archives in the viewer. Handle unusual identifiers, keyboard selection, malformed JSON and conflicting revisions.
+- Update the documentation, website preview, local test suite and release packaging checks.
+
+The signed Firefox build is pending. The changes below describe development leading up to this candidate.
+
 # v3.0.1 Changelog (30 Dec 2026)
 
 Memory dates. Some ChatGPT memories are years old; the export now says how old each one is.
