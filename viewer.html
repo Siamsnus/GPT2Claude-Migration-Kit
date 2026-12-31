@@ -19,6 +19,18 @@
 <meta name="twitter:image" content="https://gpt2claude.com/docs/img/viewer.png?v=3.0.2">
 <meta name="twitter:image:alt" content="GPT2Claude viewer showing a sample conversation and its alternative replies">
 <meta name="theme-color" content="#131313">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "ChatGPT Export Viewer",
+  "url": "https://gpt2claude.com/viewer",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Any",
+  "description": "Open ChatGPT conversation JSON files, search messages and compare replies offline in your browser.",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+}
+</script>
 <style>
   :root {
     --bg: #090909; --sidebar: #131313; --chat-bg: #0f0f0f;
@@ -76,15 +88,37 @@
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
   /* ===== DROP ZONE (initial state) ===== */
-  .drop-zone { flex: 1; display: flex; align-items: center; justify-content: center; padding: 3rem; }
-  .drop-zone-inner { text-align: center; max-width: 480px; }
-  .drop-zone-inner .icon { font-size: 4rem; margin-bottom: 1.5rem; opacity: 0.6; }
-  .drop-zone-inner h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.75rem; }
-  .drop-zone-inner p { color: var(--text-dim); font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.5rem; }
-  .drop-zone-inner .or { color: var(--text-faint); font-size: 0.82rem; margin: 1rem 0; }
+  .drop-zone { flex: 1; min-width: 0; overflow-y: auto; padding: 0 24px; line-height: 1.6; }
+  .drop-zone a { color: var(--accent); text-underline-offset: 3px; }
+  .drop-zone :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .drop-zone code { font: .9em var(--mono); color: var(--text); overflow-wrap: anywhere; }
+  .drop-zone section, .viewer-opening { max-width: 1096px; margin: 0 auto; }
+  .viewer-opening { display: grid; grid-template-columns: 1fr 1.15fr; gap: clamp(32px,5vw,66px); align-items: center; padding: clamp(40px,8vh,80px) 0; }
+  .viewer-opening > * { min-width: 0; }
+  .viewer-opening h1 { font-size: clamp(38px,4.5vw,56px); line-height: 1.06; letter-spacing: -.038em; max-width: 14ch; margin: 16px 0; }
+  .viewer-opening em { color: var(--accent); font-style: normal; }
+  .viewer-opening header p { font-size: 18px; max-width: 42ch; color: var(--text-dim); }
+  .viewer-opening nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 20px; font-size: 15px; }
+  .drop-zone .guide-label { font: 600 12px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .11em; color: var(--accent); }
+  .drop-zone section { padding: 42px 0; border-top: 1px solid var(--border); }
+  .drop-zone h2 { font-size: clamp(23px,3vw,30px); margin: 6px 0 22px; line-height: 1.24; letter-spacing: -.018em; overflow-wrap: anywhere; }
+  .json-steps { display: grid; list-style: none; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 32px; }
+  .json-steps h3 { font-size: 17px; margin-bottom: 8px; }
+  .json-steps h3 span { font: 14px var(--mono); color: var(--accent); margin-right: 10px; }
+  .drop-zone section p, .json-steps li { color: var(--text-dim); font-size: 15px; overflow-wrap: anywhere; }
+  .drop-zone strong, .json-steps h3 { color: var(--text); }
+  .json-tip { border-left: 2px solid var(--accent); background: var(--sidebar); margin-top: 24px; padding: 14px 18px; }
+  .drop-zone details { border-top: 1px solid var(--border); }
+  .drop-zone summary { cursor: pointer; padding: 15px 2px; font-weight: 600; }
+  .drop-zone summary:hover, .drop-zone summary::marker { color: var(--accent); }
+  .drop-zone details p { max-width: 78ch; padding: 0 0 18px 20px; }
+  .guide-end { display: flex; justify-content: space-between; flex-wrap: wrap; margin-top: 20px; gap: 16px; }
+  .drop-zone-inner .brandbar { flex-wrap: wrap; }
+  .dz-body p { font-size: 15px; color: var(--text-dim); }
+  .dz-body .picker-note { color: var(--text-faint); font-size: 13px; margin-top: 12px; }
   .file-btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 28px; background: var(--accent); color: var(--bg); border: none; border-radius: 2px; font-family: var(--sans); font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
   .file-btn:hover { opacity: 0.9; transform: translateY(-1px); }
-  .drop-zone.dragover .drop-zone-inner { outline: 2px dashed var(--accent); outline-offset: 20px; border-radius: 2px; }
+
 
   /* ===== SIDEBAR ===== */
   .sidebar-header { padding: 18px 20px 12px; border-bottom: 1px solid var(--border); }
@@ -270,7 +304,7 @@
   .drop-zone-inner { text-align: left; max-width: 560px; width: 100%; background: var(--sidebar); border: 1px solid var(--border); border-top: 3px solid var(--accent); }
   .drop-zone.dragover .drop-zone-inner { outline: 2px solid var(--accent); outline-offset: 6px; }
   .dz-body { padding: 24px; }
-  .drop-zone-inner h1 { font-size: 1.5rem; margin-bottom: 8px; }
+  .drop-zone-inner .dz-tile { min-width: 0; }
   .dz-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 20px 0; }
   .dz-tile { background: var(--surface); border: 1px solid var(--border); padding: 12px; }
   .dz-tile svg { color: var(--accent); display: block; margin-bottom: 8px; }
@@ -282,7 +316,28 @@
   .dz-foot a { color: var(--accent); }
   .segbar { height: 14px; background: repeating-linear-gradient(90deg, #2a2822 0 12px, transparent 12px 15px); overflow: hidden; }
   .segbar > div { height: 100%; width: 0%; background: repeating-linear-gradient(90deg, var(--accent) 0 12px, transparent 12px 15px); transition: width .2s; }
-  @media (max-width: 560px) { .dz-tiles { grid-template-columns: 1fr; } }
+  @media (max-width: 895px) {
+    .viewer-opening, .json-steps { grid-template-columns: minmax(0,1fr); gap: 24px; }
+    .viewer-opening, .drop-zone section { max-width: 560px; padding: 32px 0; }
+    .viewer-opening h1 { max-width: none; margin: 10px 0; }
+    .viewer-opening nav { margin-top: 14px; }
+    .viewer-opening header p { font-size: 16px; }
+  }
+  @media (max-width: 560px) {
+    .drop-zone { padding: 0 16px; }
+    .viewer-opening { padding: 24px 0; gap: 18px; }
+    .viewer-opening h1 { font-size: clamp(30px,8.4vw,38px); }
+    .dz-body { padding: 16px; }
+    .dz-tiles { grid-template-columns: minmax(0,1fr); gap: 5px; margin: 12px 0; }
+    .dz-tile { display: grid; align-items: center; grid-template-columns: 20px 1fr; gap: 1px 10px; padding: 8px 10px; }
+    .dz-tile svg { grid-row: span 2; margin: 0; }
+    .dz-tile b { line-height: 1.3; font-size: 13px; }
+    .dz-tile span { margin: 0; }
+    .drop-zone-inner .brandbar { padding: 10px 12px; gap: 6px; }
+    .drop-zone-inner .brand { font-size: 13px; }
+    .drop-zone-inner .brandmeta { font-size: 9px; }
+    .dz-foot { line-height: 1.7; }
+  }
   @media (max-width: 768px) {
     .chat-header { flex-wrap: wrap; gap: 2px 8px; padding: 10px 14px; }
     .chat-title { flex: 1 1 60%; min-width: 0; }
@@ -298,24 +353,85 @@
 
 <div class="app" id="app">
   <!-- INITIAL DROP ZONE -->
-  <div class="drop-zone" id="drop-zone">
+  <main class="drop-zone" id="drop-zone" aria-labelledby="viewer-title">
+    <div class="viewer-opening" id="open-files">
+      <header>
+        <p class="guide-label">Free offline tool</p>
+        <h1 id="viewer-title">ChatGPT export <em>viewer</em></h1>
+        <p>Find a message in your chat history, compare alternate replies or review your saved memories. Your files stay on this device.</p>
+        <nav aria-label="Viewer help">
+          <a href="#open-json">How to open JSON files</a>
+          <a href="#viewer-faq">Viewer FAQ</a>
+        </nav>
+      </header>
     <div class="drop-zone-inner">
       <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Export viewer v3.0.3</div></div>
       <div class="dz-body">
-        <h1>Read your ChatGPT export</h1>
-        <p style="margin-bottom:0;">Drop your exported files here, or choose them. Everything stays on this computer.</p>
+        <p>Drop your files here or choose them below. If you have a ZIP, extract it first.</p>
         <div class="dz-tiles">
-          <div class="dz-tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg><b>Conversations</b><span>chatgpt_all_conversations.json</span></div>
-          <div class="dz-tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><b>Memories</b><span>chatgpt_memories.md</span></div>
-          <div class="dz-tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><b>Instructions</b><span>chatgpt_instructions.json</span></div>
+          <div class="dz-tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg><b>Conversations</b><span>conversations.json</span></div>
+          <div class="dz-tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><b>Memories</b><span>Markdown (.md)</span></div>
+          <div class="dz-tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><b>Instructions</b><span>JSON (.json)</span></div>
         </div>
         <button class="file-btn" type="button" onclick="document.getElementById('file-input').click()">Choose files</button>
         <input type="file" id="file-input" accept=".json,.md,.txt" multiple style="display:none">
-        <p style="font-size:0.82rem;color:var(--text-faint);margin:14px 0 0;">Load several files together. Matching chat IDs are merged, keeping the latest readable version.</p>
+        <p class="picker-note">You can open several conversation files together, including <code>chatgpt_all_conversations.json</code> from the kit.</p>
       </div>
-      <div class="dz-foot"><span>Nothing is uploaded</span><span><a href="https://gpt2claude.com">Get the export tool</a> · <a href="viewer.html" download>Save for offline use</a></span></div>
+      <div class="dz-foot"><a href="https://gpt2claude.com/">Get the export tool</a><a href="viewer.html" download>Save for offline use ↓</a></div>
     </div>
-  </div>
+    </div>
+    <noscript>Enable JavaScript to open files locally. You can still read the guide below.</noscript>
+
+    <section id="open-json" aria-labelledby="json-title">
+      <p class="guide-label">Chat history guide</p>
+      <h2 id="json-title">How to open conversations.json from ChatGPT</h2>
+      <ol class="json-steps">
+        <li>
+          <h3><span aria-hidden="true">01</span>Extract the archive</h3>
+          <p>Find the ZIP you downloaded from OpenAI. On Windows, right-click and choose <strong>Extract All</strong>. On a Mac, double-click the ZIP. Keep the original as a backup.</p>
+        </li>
+        <li>
+          <h3><span aria-hidden="true">02</span>Pick the conversation files</h3>
+          <p>Look for <code>conversations.json</code> or numbered parts such as <code>conversations-001.json</code>. Use <a href="#open-files">Choose files</a> to open the parts together. You can add another part later with <strong>Load more files</strong>.</p>
+        </li>
+        <li>
+          <h3><span aria-hidden="true">03</span>Find an old message</h3>
+          <p>In <strong>Search all messages</strong>, type a phrase you remember, like “Kyoto Station”. Select a result to read the conversation. Try a shorter phrase if the wording has changed.</p>
+        </li>
+      </ol>
+      <p class="json-tip"><strong>Only see an HTML file?</strong> If the folder includes <code>index.html</code> or <code>chat.html</code>, open it directly in a browser to read your history. This picker accepts conversation JSON. <a href="https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data">Get an export from OpenAI</a>.</p>
+    </section>
+
+    <section id="viewer-faq" aria-labelledby="faq-title">
+      <p class="guide-label">Troubleshooting</p>
+      <h2 id="faq-title">ChatGPT export viewer FAQ</h2>
+      <details>
+        <summary>Can I read my ChatGPT history offline?</summary>
+        <p>Yes. Choose <a href="viewer.html" download>Save for offline use</a> while you’re online. Open the saved HTML file in a browser, then choose your export. The viewer reads files locally. Links to websites and online attachments still need a connection.</p>
+      </details>
+      <details>
+        <summary>What happens if two files contain the same chat?</summary>
+        <p>The viewer matches conversation IDs. It prefers a readable, complete copy, then the more recent version. Two chats with the same title can have different IDs. Your originals stay unchanged.</p>
+      </details>
+      <details>
+        <summary>Why can’t I find a conversation?</summary>
+        <p>Check for another numbered JSON file. Clear the search box and choose <strong>All models</strong> to browse titles. To search message text, enter at least two characters. If you see 100 hits, use a more specific phrase.</p>
+      </details>
+      <details>
+        <summary>What does “Invalid JSON” mean?</summary>
+        <p>The viewer couldn’t parse the file. Try extracting a fresh copy from the original ZIP. Open one part at a time to isolate a damaged file. Renaming a ZIP or HTML file to .json won’t convert it.</p>
+      </details>
+      <details>
+        <summary>Which files contain memories and instructions?</summary>
+        <p>Choose <code>chatgpt_memories.md</code> for saved memories or <code>chatgpt_instructions.json</code> for custom instructions from the migration kit. To review memory changes recorded in an official ChatGPT export, use the <a href="https://gpt2claude.com/persona#transfer">Persona Editor and memory guide</a>.</p>
+      </details>
+      <details>
+        <summary>Can I use a Claude export or import these chats into Claude?</summary>
+        <p>This viewer supports ChatGPT exports only. To pick up a conversation in Claude, review the messages here and share the decisions and open questions you need. Your original chats stay in the archive.</p>
+      </details>
+      <p class="guide-end"><a href="https://gpt2claude.com/#migration">Move from ChatGPT to Claude →</a><a href="#open-files">Back to file picker ↑</a></p>
+    </section>
+  </main>
 
   <!-- SIDEBAR (hidden until file loaded) -->
   <div class="sidebar" id="sidebar" style="display:none;">

@@ -82,6 +82,14 @@ async function run(browser){
       assert.equal(await page.locator("meta["+attr+"]").getAttribute("content"),expected);
     }
   }
+  assert.equal(await page.locator("h1").count(),1);
+  assert.match(await page.locator("#open-json h2").innerText(),/conversations\.json/);
+  assert.equal(await page.locator("#viewer-faq details").count(),6);
+  assert.equal(await page.locator('#viewer-faq a[href="https://gpt2claude.com/persona#transfer"]').count(),1);
+  await page.setViewportSize({width:320,height:740});
+  await page.locator("#viewer-faq details").evaluateAll(items=>items.forEach(item=>item.open=true));
+  assert.ok(await page.locator("#drop-zone").evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await page.setViewportSize({width:1120,height:740});
   const load=async(selector,input)=>{
     await page.locator(selector).setInputFiles(input);
     await page.evaluate(()=>readQueue);
@@ -90,6 +98,7 @@ async function run(browser){
   assert.match(alerts.pop(),/Invalid JSON/);
   assert.ok(await page.locator(".file-btn").isVisible());
   await load("#file-input",file("chats.json",data));
+  assert.ok(await page.locator("#open-json").isHidden());
   assert.equal(await page.locator(".convo-item").count(),5);
   assert.equal(await page.locator(".convo-item[onclick]").count(),0);
   await page.locator(".convo-item").first().click();
@@ -309,6 +318,8 @@ async function run(browser){
   await page.locator("#copy-script").click();
   await page.waitForFunction(()=>window.copied);
   assert.equal(await page.evaluate(()=>window.copied),read("gpt2claude-console.js"));
+  await page.locator("#copy-template").click();
+  assert.equal(await page.evaluate(()=>window.copied),await page.locator("#brief-template").textContent());
   await page.route(web+"/gpt2claude-console.js?**",route=>route.fulfill({status:200,body:"<html>Unavailable</html>"}));
   await page.evaluate(()=>window.copied=null);
   await page.locator("#copy-script").click();

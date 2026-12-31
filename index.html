@@ -177,6 +177,12 @@
   .topics p{max-width:70ch}
   .topics code,.reading code{padding:1px 4px;font-size:.86em}
   .topics a,.reading a,.overview a,.tile a,.card p a{text-underline-offset:3px}
+  #migration .card{border-top:3px solid var(--amber)}
+  #copy-template[hidden]{display:none}
+  #migration .template-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+  #migration .template-row .btn{margin:0;min-height:42px;font-size:14px;padding:10px 16px}
+  #template-status{font:13px/1.45 var(--mono);color:var(--dim)}
+  #migration blockquote{white-space:pre-line}
   @media(max-width:820px){.reading,.topics article{grid-template-columns:minmax(0,1fr)}}
   h3{font-size:17px;font-weight:600;margin-bottom:6px}
   p{color:var(--dim)}
@@ -338,7 +344,7 @@
     <div class="navlinks">
       <a href="#start">First export</a>
       <a href="#install">Install</a>
-      <a href="#exports">What transfers</a>
+      <a href="#migration">Migration guide</a>
       <a href="#history">Chat history</a>
       <a href="#import">Import</a>
       <a href="#tools">Tools</a>
@@ -393,7 +399,7 @@
 
     <div class="lesson" id="start">
       <h3 class="h2sub" tabindex="-1">Which browser do you use?</h3>
-      <p>You’ll save a copy of your ChatGPT memories, then choose one thing to share with Claude. A memory is a fact or preference ChatGPT has saved about you.</p>
+      <p>You’ll save a copy of your ChatGPT memories, then choose one thing to share with Claude. Already have your files? <a href="#migration">Skip to the project migration guide</a>.</p>
       <p class="note">Use a computer for this. Pick the app you use to open ChatGPT. If you have Firefox, it’s the easiest option because you won’t need to run any code yourself.</p>
       <div class="pick">
         <a href="#install-firefox"><img src="docs/img/browsers/firefox.png" alt="" width="44" height="44">Firefox <small>No code</small></a>
@@ -587,7 +593,40 @@
           <figcaption>To find the original wording, type a keyword in the viewer’s search box. Compare it with Claude’s entry.</figcaption>
         </figure>
       </div>
-      <div class="move"><a class="prev" href="#share">← Back</a><a class="btn" href="#exports">Explore other exports →</a></div>
+      <div class="move"><a class="prev" href="#share">← Back</a><a class="btn" href="#migration">Move a project →</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="migration" aria-labelledby="migration-title">
+  <div class="wrap">
+    <p class="section-label" id="how-it-works">Migration guide</p>
+    <h2 class="h2sub" id="migration-title">How to move a project from ChatGPT to Claude</h2>
+    <p class="overview">Start with one project you want to continue. Keep the full history on your computer and give Claude a short brief with the decisions that still matter.</p>
+    <div class="reading">
+      <div>
+        <ol class="steps">
+          <li><strong>Save your source material.</strong> Use the <a href="#install">export panel</a> to download the relevant conversations. Already have an OpenAI ZIP? <a href="viewer#open-json">Open the conversation files</a> from the extracted folder.</li>
+          <li><strong>Find the last agreed version.</strong> In the <a href="viewer">ChatGPT export viewer</a>, search for a deadline or a distinctive phrase. Check the messages after the decision in case someone changed it. Save the actual draft or spreadsheet separately.</li>
+          <li><strong>Start a Claude conversation.</strong> Replace the brackets in the template with your details. Remove anything private, then paste the brief into a <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">new chat</a>. For work across several chats, put recurring rules in <a href="#projects">project instructions</a>.</li>
+          <li><strong>Check the first answer.</strong> Compare Claude’s summary against your original messages. Correct a missed deadline or an outdated assumption before asking for the next draft.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Project brief for Claude</h3>
+        <blockquote id="brief-template">I’m working on [goal] for [audience].
+We agreed to [decisions] because [reason].
+Keep [constraints and deadlines].
+The latest draft is [version or excerpt].
+We still need to decide [open question].
+
+First, summarise what is settled and flag anything unclear. Then help me [next task].</blockquote>
+        <div class="template-row">
+          <button type="button" class="btn ghost" id="copy-template" hidden>Copy template</button>
+          <span id="template-status" role="status"></span>
+        </div>
+        <p class="note">For a filled-in example, see <a href="#history">how to continue a travel plan</a>. For preferences that apply across projects, follow the <a href="https://gpt2claude.com/persona#transfer">memory transfer guide</a>.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -647,6 +686,7 @@
         <h3>Import saved memories</h3>
         <div>
           <p>Open <code>chatgpt_memories.md</code> in the <a href="viewer">viewer</a>. Pick a fact you’d like Claude to remember across chats, such as “I teach science to students aged 11 to 13.” Leave out names and details about individual students.</p>
+          <p>If you have an OpenAI archive instead, <a href="https://gpt2claude.com/persona#transfer">review memory changes and prepare your import</a> in the Persona Editor.</p>
           <p>In Claude, go to <strong>Settings → Your Claude</strong> and choose <strong>Import</strong> in the memory section. Paste the selected text, click <strong>Add to memory</strong> and <a href="#check">check the saved entry</a>. If your menu looks different, follow <a href="https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude">Claude’s memory import guide</a>.</p>
         </div>
       </article>
@@ -684,7 +724,7 @@
         <h3>Already have your download?</h3>
         <p>You can skip the extension and script. Extract the ZIP on your computer. On Windows, right-click it and choose <strong>Extract All</strong>. On a Mac, double-click the ZIP.</p>
         <p>Open the <a href="viewer">conversation viewer</a> and click <strong>Choose files</strong>. Look for <code>conversations.json</code> or numbered files like <code>conversations-001.json</code> in the extracted folder. You can select several compatible files together.</p>
-        <p>If your ZIP includes <code>index.html</code>, you can also open that file in a browser to use OpenAI’s own viewer.</p>
+        <p>If your ZIP includes <code>index.html</code>, you can also open that file in a browser to use OpenAI’s own viewer. For help with numbered files or missing messages, see <a href="viewer#open-json">how to open conversations.json</a>.</p>
       </div>
       <div>
         <h3>Need to request a copy first?</h3>
@@ -779,6 +819,20 @@
 
 <script>
 (function () {
+  var template = document.getElementById("copy-template");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    template.hidden = false;
+    template.addEventListener("click", async function () {
+      var message = document.getElementById("template-status");
+      try {
+        await navigator.clipboard.writeText(document.getElementById("brief-template").textContent);
+        message.textContent = "Copied. Replace the brackets with your details.";
+      } catch (_) {
+        message.textContent = "Select the template above and copy it manually.";
+      }
+    });
+  }
+
   var list = document.querySelector(".browser-list");
   var tabs = Array.from(list.querySelectorAll("a"));
   var firefox = document.getElementById("firefox-option");
