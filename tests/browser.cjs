@@ -80,6 +80,9 @@ async function run(browser){
     const url=new URL(route.request().url());
     const item=routes.get(url.origin+url.pathname);
     if(item)return route.fulfill({status:200,contentType:item[0]+"; charset=utf-8",body:item[1]});
+    if([web,"https://gpt2claude.com"].includes(url.origin) && /^\/docs\/img\/(viewer-(448|576|672|1120)|browsers\/(firefox|chrome|edge|brave|safari))\.webp$/.test(url.pathname)){
+      return route.fulfill({path:path.join(root,url.pathname),contentType:"image/webp"});
+    }
     if([web,"https://gpt2claude.com"].includes(url.origin) && /^\/docs\/img\/(panel|viewer|banner|browsers\/(firefox|chrome|edge|brave|safari)|start\/(firefox|panel|export|files|review|check))\.png$/.test(url.pathname)){
       return route.fulfill({path:path.join(root,url.pathname),contentType:"image/png"});
     }
@@ -285,6 +288,11 @@ async function run(browser){
     return tip?.getAttribute("role")==="tooltip" && tip.textContent.trim();
   })));
   const preview=page.locator(".preview > a"),toggle=page.locator(".preview .tip-toggle");
+  const heroImage=preview.locator("img");
+  assert.equal(await heroImage.getAttribute("fetchpriority"),"high");
+  assert.equal(await preview.getAttribute("href"),await heroImage.getAttribute("src"));
+  assert.ok(await heroImage.evaluate(img=>/viewer-\d+\.webp$/.test(img.currentSrc)&&img.naturalWidth>0));
+  assert.ok(await page.locator(".pick img").evaluateAll(images=>images.every(img=>img.currentSrc.endsWith(".webp") && img.naturalWidth===64)));
   const hint=page.locator("#"+await preview.getAttribute("aria-describedby"));
   await preview.hover();
   await hint.waitFor({state:"visible"});

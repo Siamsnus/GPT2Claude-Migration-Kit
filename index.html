@@ -416,6 +416,7 @@
   @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
   /* Leave the screenshot links available for full-size viewing. */
   .preview > a {display:block}
+  .preview picture,.pick picture,.browser-list picture{display:block;line-height:0}
   figure figcaption.with-tip{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;text-align:left}
   .with-tip > span{min-width:0;overflow-wrap:anywhere}
   .tip-toggle{flex:none;display:inline-flex;gap:5px;align-items:center;justify-content:center;min-width:60px;min-height:32px;padding:4px 9px;border:1px solid #68502a;border-radius:4px;color:var(--amber);background:#1b170f;font:600 13px/1.25 var(--sans);cursor:pointer}
@@ -460,7 +461,14 @@
       </div>
       <figure class="preview">
         <a href="docs/img/viewer.png?v=3.0.5" aria-label="View full-size screenshot of the conversation viewer">
-          <img src="docs/img/viewer.png?v=3.0.5" width="1120" height="740" alt="The viewer showing a sample Kyoto trip, chat search and two versions of a reply">
+          <picture>
+            <source type="image/webp"
+                    srcset="docs/img/viewer-448.webp 448w, docs/img/viewer-576.webp 576w,
+                            docs/img/viewer-672.webp 672w, docs/img/viewer-1120.webp 1120w"
+                    sizes="(max-width: 646px) calc(100vw - 36px), (max-width: 900px) 610px,
+                           (max-width: 1152px) calc(53.05vw - 46.7px), 565px">
+            <img src="docs/img/viewer.png?v=3.0.5" fetchpriority="high" width="1120" height="740" alt="The viewer showing a sample Kyoto trip, chat search and two versions of a reply">
+          </picture>
         </a>
         <figcaption>Conversation viewer · Sample chats · Select to enlarge</figcaption>
       </figure>
@@ -493,11 +501,11 @@
       <p>You’ll save a copy of your ChatGPT memories, then choose one thing to share with Claude. Already have your files? <a href="#migration">Skip to the project migration guide</a>.</p>
       <p class="note">Use a computer for this. Pick the app you use to open ChatGPT. If you have Firefox, it’s the easiest option because you won’t need to run any code yourself.</p>
       <div class="pick">
-        <a href="#install-firefox"><img src="docs/img/browsers/firefox.png" alt="" width="44" height="44">Firefox <small>No code</small></a>
-        <a href="#install-chrome"><img src="docs/img/browsers/chrome.png" alt="" width="44" height="44">Chrome <small>Uses code</small></a>
-        <a href="#install-edge"><img src="docs/img/browsers/edge.png" alt="" width="44" height="44">Edge <small>Uses code</small></a>
-        <a href="#install-brave"><img src="docs/img/browsers/brave.png" alt="" width="44" height="44">Brave <small>Uses code</small></a>
-        <a href="#install-safari"><img src="docs/img/browsers/safari.png" alt="" width="44" height="44">Safari <small>Code · Untested</small></a>
+        <a href="#install-firefox"><picture><source type="image/webp" srcset="docs/img/browsers/firefox.webp"><img src="docs/img/browsers/firefox.png" alt="" width="44" height="44"></picture>Firefox <small>No code</small></a>
+        <a href="#install-chrome"><picture><source type="image/webp" srcset="docs/img/browsers/chrome.webp"><img src="docs/img/browsers/chrome.png" alt="" width="44" height="44"></picture>Chrome <small>Uses code</small></a>
+        <a href="#install-edge"><picture><source type="image/webp" srcset="docs/img/browsers/edge.webp"><img src="docs/img/browsers/edge.png" alt="" width="44" height="44"></picture>Edge <small>Uses code</small></a>
+        <a href="#install-brave"><picture><source type="image/webp" srcset="docs/img/browsers/brave.webp"><img src="docs/img/browsers/brave.png" alt="" width="44" height="44"></picture>Brave <small>Uses code</small></a>
+        <a href="#install-safari"><picture><source type="image/webp" srcset="docs/img/browsers/safari.webp"><img src="docs/img/browsers/safari.png" alt="" width="44" height="44"></picture>Safari <small>Code · Untested</small></a>
       </div>
       <details><summary>Can I try this without installing anything or running code?</summary>
         <p>Yes. For a single preference, just type it yourself. For example, “I prefer metric units in recipes.” <a href="#share">Skip to the Claude step</a> and enter your sentence instead of pasting it. To reuse several writing preferences, <a href="#no-code">try this prompt in ChatGPT</a>.</p>
@@ -508,11 +516,11 @@
     <div class="lesson" id="install">
     <h3 class="h2sub" id="browser-heading" tabindex="-1">Open the export panel on your computer.</h3>
     <div class="browser-list" aria-labelledby="browser-heading">
-      <a id="install-firefox" href="#steps-firefox"><img src="docs/img/browsers/firefox.png" alt="" width="32" height="32">Firefox</a>
-      <a id="install-chrome" href="#steps-chrome"><img src="docs/img/browsers/chrome.png" alt="" width="32" height="32">Chrome</a>
-      <a id="install-edge" href="#steps-edge"><img src="docs/img/browsers/edge.png" alt="" width="32" height="32">Edge</a>
-      <a id="install-brave" href="#steps-brave"><img src="docs/img/browsers/brave.png" alt="" width="32" height="32">Brave</a>
-      <a id="install-safari" href="#steps-safari"><img src="docs/img/browsers/safari.png" alt="" width="32" height="32">Safari</a>
+      <a id="install-firefox" href="#steps-firefox"><picture><source type="image/webp" srcset="docs/img/browsers/firefox.webp"><img src="docs/img/browsers/firefox.png" alt="" width="32" height="32"></picture>Firefox</a>
+      <a id="install-chrome" href="#steps-chrome"><picture><source type="image/webp" srcset="docs/img/browsers/chrome.webp"><img src="docs/img/browsers/chrome.png" alt="" width="32" height="32"></picture>Chrome</a>
+      <a id="install-edge" href="#steps-edge"><picture><source type="image/webp" srcset="docs/img/browsers/edge.webp"><img src="docs/img/browsers/edge.png" alt="" width="32" height="32"></picture>Edge</a>
+      <a id="install-brave" href="#steps-brave"><picture><source type="image/webp" srcset="docs/img/browsers/brave.webp"><img src="docs/img/browsers/brave.png" alt="" width="32" height="32"></picture>Brave</a>
+      <a id="install-safari" href="#steps-safari"><picture><source type="image/webp" srcset="docs/img/browsers/safari.webp"><img src="docs/img/browsers/safari.png" alt="" width="32" height="32"></picture>Safari</a>
     </div>
     <div class="setup">
       <div class="setup-tools">
@@ -1164,7 +1172,7 @@ First, summarise what is settled and flag anything unclear. Then help me [next t
       if (!label && e.pointerType === "touch" && link.getAttribute("role") === "tab") show(item, true);
     });
   }
-  document.querySelectorAll("figure > a > img, .pick img, .browser-list img").forEach(img => {
+  document.querySelectorAll("figure > a img, .pick img, .browser-list img").forEach(img => {
     const key = new URL(img.src).pathname.split("/").pop().replace(/\.png$/, "");
     const link = img.closest("a");
     if (img.closest("figure") && photos[key]) connect(link, photos[key][1], photos[key][0]);

@@ -18,6 +18,8 @@ BROWSERS = ("firefox", "chrome", "edge", "brave", "safari")
 GUIDE_SHOTS = ("firefox", "panel", "export", "files", "review", "check")
 SITE = ("index.html", "viewer.html", "404.html", "og-image.png",
         "docs/img/viewer.png", "gpt2claude-console.js",
+        *(f"docs/img/viewer-{width}.webp" for width in (448, 576, 672, 1120)),
+        *(f"docs/img/browsers/{name}.webp" for name in BROWSERS),
         *(f"docs/img/start/{name}.png" for name in GUIDE_SHOTS),
         *(f"docs/img/browsers/{name}.png" for name in BROWSERS))
 VERSION = json.loads((EXT / "manifest.json").read_bytes())["version"]
@@ -62,6 +64,9 @@ def check_sources():
                 f'src="docs/img/browsers/{name}.png"' in page, f"Check the {name} guide")
     require("og-image.png?v=" + VERSION in page and "docs/img/viewer.png?v=" + VERSION in page,
             "Check the image versions")
+    for asset in SITE:
+        if asset.endswith(".webp"):
+            require(asset in page and (ROOT / asset).is_file(), f"Missing responsive image: {asset}")
     anchors = set(re.findall(r'id="([^"]+)"', page))
     for target in re.findall(r'href="#([\w-]+)"', page):
         require(target in anchors, f"Missing homepage target: {target}")
