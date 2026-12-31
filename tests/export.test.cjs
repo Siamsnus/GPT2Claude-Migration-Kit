@@ -20,14 +20,14 @@ function chat(id) {
   }};
 }
 function fixture(code, handler, account="PRIVATE-account") {
-  const downloads = [], history = [], calls = [], links = [];
+  const downloads = [], history = [], calls = [], links = [], waits = [];
   const context = {
     URL:class extends URL {
       static createObjectURL(blob) { downloads.push(blob); return "blob:fixture"; }
       static revokeObjectURL() {}
     },
     TextEncoder, Blob, DOMException, crypto:webcrypto, clearTimeout,
-    setTimeout: fn => setTimeout(fn, 0),
+    setTimeout: (fn, ms) => { waits.push(ms); return setTimeout(fn, 0); },
     location:{href:"https://chatgpt.com/g/g-p-abc-PRIVATE-project?q=PRIVATE-query"},
     browser:{runtime:{sendMessage:async msg => {history.push(msg); return {success:true};}}},
     document:{querySelectorAll:()=>[],createElement:()=>{const a={click(){}};links.push(a);return a;},body:{appendChild(){},removeChild(){}}},
@@ -35,14 +35,17 @@ function fixture(code, handler, account="PRIVATE-account") {
       const u = new URL(url), p = u.pathname;
       calls.push(p);
       if (p === "/api/auth/session") return Response.json({accessToken:"PRIVATE-token"});
-      if (p.includes("/accounts/check/")) return Response.json({accounts:{a:{account:{account_id:account}}}});
+      if (p.includes("/accounts/check/")) {
+        const reply = typeof account === "function" ? account() : {accounts:{a:{account:{account_id:account}}}};
+        return reply instanceof Response ? reply : Response.json(reply);
+      }
       const reply = await handler(p, u.searchParams, opts);
       if (reply instanceof Response) return reply;
       return Response.json(reply || {items:[]});
     }
   };
   vm.runInNewContext(code,context);
-  return {api:context.G2C,downloads,history,calls,links};
+  return {api:context.G2C,downloads,history,calls,links,waits};
 }
 for (const [name,code] of both) {
   test(name+" scans short pages, deduplicates and reports missing entries",async () => {
@@ -227,13 +230,21 @@ for (const [name,code] of both) {
     const first=await api.downloadConversations(many(40),{},null,{signal:controller.signal});
     assert.equal(first.stop.reason,"cancelled");
     assert.equal(first.stop.included,20);
+    assert.equal(first.stop.unverified,10);                  // the third batch arrived, but was not checked yet
     const partial=await fileOf(downloads[0]);
-    assert.equal(partial.conversations.length,20);
+    assert.equal(partial.conversations.length,30);
+    assert.equal(partial.conversations.filter(c=>c.unverified&&c.error&&c.messages.length).length,10);
     assert.equal(partial.incomplete.missing_ids.length,20);
+    assert.equal(partial.incomplete.unverified,10);
     assert.equal(history.length,0);
+    await first.confirmSaved();
+    assert.equal(history[0].revisions.length,20);            // unchecked copies get no history credit
     const second=await first.resume(new AbortController().signal);
     assert.equal(second.incomplete,false);
-    assert.equal((await fileOf(downloads.at(-1))).conversations.length,40);
+    const whole=await fileOf(downloads.at(-1));
+    assert.equal(whole.conversations.length,40);
+    assert.equal(new Set(whole.conversations.map(c=>c.id)).size,40);   // the checked copy replaces the unchecked one
+    assert.ok(whole.conversations.every(c=>!c.unverified&&!c.error));
   });
 
   test(name+" fetches only the missing chats on the next run after a confirmed partial save",async ()=>{
@@ -356,6 +367,132 @@ for (const [name,code] of both) {
       assert.equal(second.success,40);
       assert.equal(calls.filter(p=>p==="/api/auth/session").length,sessionsBefore+1); // signs in again before continuing
     }
+  });
+
+  test(name+" continues only under the account the export started with",async ()=>{
+    const one=id=>({accounts:{["PRIVATE-"+id]:{account:{account_id:"PRIVATE-"+id}}}});
+    let who=()=>one("A"), batches=0, chatRequests=0;
+    const controller=new AbortController();
+    const {api,downloads,history}=fixture(code,(p,q,o)=>{
+      chatRequests++;
+      if (!p.endsWith("/batch")) return;
+      if (++batches===2) controller.abort();
+      return idsOf(o).map(id=>chat(id));
+    },()=>who());
+    const paused=await api.downloadConversations(many(12),{},null,{signal:controller.signal});
+    assert.deepEqual([paused.stop.included,paused.stop.missing],[10,2]);
+    const requestsAtPause=chatRequests;
+
+    who=()=>one("B");                                         // signed in to another account while paused
+    await assert.rejects(paused.resume(new AbortController().signal),{name:"AccountChanged"});
+    who=()=>new Response("",{status:500});                    // the account lookup fails
+    await assert.rejects(paused.resume(new AbortController().signal),{name:"AccountUnconfirmed"});
+    assert.equal(chatRequests,requestsAtPause);               // nothing was requested
+    assert.equal(downloads.length,1);                         // nothing was saved
+    assert.equal(history.length,0);                           // nothing was credited
+    const blocked=api.buildDiagnosticReport();
+    assert.equal(blocked.events.filter(row=>row.e==="resume_blocked").length,2);
+    assert.doesNotMatch(JSON.stringify(blocked),/PRIVATE/);
+
+    who=()=>one("A");                                         // back on the original account
+    const done=await paused.resume(new AbortController().signal);
+    assert.equal(done.incomplete,false);
+    const whole=await fileOf(downloads.at(-1));
+    assert.equal(new Set(whole.conversations.map(c=>c.id)).size,12);
+    assert.equal(downloads.length,2);
+  });
+
+  test(name+" lets the user vouch for the account when it cannot be confirmed, but never after a switch",async ()=>{
+    const one=id=>({accounts:{[id]:{account:{account_id:id}}}});
+    let who=()=>one("A"), batches=0;
+    const controller=new AbortController();
+    const {api}=fixture(code,(p,q,o)=>{
+      if (!p.endsWith("/batch")) return;
+      if (++batches===2) controller.abort();
+      return idsOf(o).map(id=>chat(id));
+    },()=>who());
+    const paused=await api.downloadConversations(many(12),{},null,{signal:controller.signal});
+    who=()=>one("B");
+    await assert.rejects(paused.resume(new AbortController().signal,{sameAccountConfirmed:true}),{name:"AccountChanged"});
+    who=()=>new Response("",{status:500});
+    const done=await paused.resume(new AbortController().signal,{sameAccountConfirmed:true});
+    assert.equal(done.success,12);
+
+    // Several workspaces: the account list cannot say which one is open, so it is never treated as confirmed.
+    const several=()=>({accounts:{x:{account:{account_id:"A"}},y:{account:{account_id:"W"}}}});
+    const stopper=new AbortController();
+    let count=0;
+    const other=fixture(code,(p,q,o)=>{
+      if (!p.endsWith("/batch")) return;
+      if (++count===2) stopper.abort();
+      return idsOf(o).map(id=>chat(id));
+    },several);
+    const held=await other.api.downloadConversations(many(12),{},null,{signal:stopper.signal});
+    const requests=other.calls.filter(p=>p.includes("/conversation")).length;
+    await assert.rejects(held.resume(new AbortController().signal),{name:"AccountUnconfirmed"});
+    assert.equal(other.calls.filter(p=>p.includes("/conversation")).length,requests);
+    assert.equal((await held.resume(new AbortController().signal,{sameAccountConfirmed:true})).incomplete,false);
+  });
+
+  test(name+" keeps readable chats when the export stops during a completeness check",async ()=>{
+    for (const how of ["rate_limit","cancelled"]) {
+      const controller=new AbortController();
+      let refuse=true;
+      const old=id=>({...chat(id),create_time:1700000000});   // old enough to need its own check
+      const {api,downloads,history}=fixture(code,(p,q,o)=>{
+        if (p.endsWith("/batch")) return idsOf(o).map((id,i)=>i===1?old(id):chat(id));
+        if (how==="cancelled"&&refuse) { controller.abort(); return old(decodeURIComponent(p.split("/").pop())); }
+        if (refuse) return new Response("",{status:429,headers:{"Retry-After":"1"}});
+        return old(decodeURIComponent(p.split("/").pop()));
+      });
+      const first=await api.downloadConversations(many(4),{},null,{signal:controller.signal});
+      assert.equal(first.stop.reason,how);
+      // A cancel lands just after the check of chat 2 came back, so that chat counts as done.
+      assert.equal(first.stop.included,how==="cancelled"?2:1);
+      const partial=await fileOf(downloads[0]);
+      assert.deepEqual(partial.conversations.map(c=>c.id),many(4).map(c=>c.id)); // none of the four is dropped
+      assert.equal(partial.conversations.filter(c=>c.unverified&&c.error&&c.messages.length).length,how==="cancelled"?2:3);
+      assert.equal(partial.incomplete.missing_ids.length,how==="cancelled"?2:3);
+      assert.match(partial.warnings.join(" "),/unchecked copies/);
+      await first.confirmSaved();
+      assert.equal(history.at(-1).revisions.length,how==="cancelled"?2:1);
+      assert.equal(first.stop.unverified,how==="cancelled"?2:3);
+      refuse=false;
+      const second=await first.resume(new AbortController().signal);
+      const whole=await fileOf(downloads.at(-1));
+      assert.equal(second.incomplete,false);
+      assert.deepEqual(whole.conversations.map(c=>c.id),many(4).map(c=>c.id));
+      assert.ok(whole.conversations.every(c=>!c.unverified&&!c.error));
+      assert.doesNotMatch(whole.warnings.join(" "),/INCOMPLETE|unchecked/);
+    }
+  });
+
+  test(name+" waits exactly as long as the server asks, in seconds or as a date",async ()=>{
+    const run=async header=>{
+      let refused=0;
+      const {api,waits}=fixture(code,(p,q,o)=>{
+        if (!p.endsWith("/batch")) return;
+        if (refused++<1) return new Response("",{status:429,headers:header?{"Retry-After":header}:{}});
+        return idsOf(o).map(id=>chat(id));
+      });
+      const result=await api.downloadConversations(many(3),{});
+      return {result,long:waits.filter(ms=>ms>=10000&&ms!==60000)};   // 60000 is the saved file's URL cleanup
+    };
+    assert.deepEqual((await run("900")).long,[900000]);        // fifteen minutes, not cut to ten
+    const dated=(await run(new Date(Date.now()+1200000).toUTCString())).long;
+    assert.ok(dated.length===1&&dated[0]>1195000&&dated[0]<=1200000,"HTTP date gave "+dated);
+    assert.deepEqual((await run("")).long,[30000]);            // no header: the usual first wait
+    const tooLong=await run("7200");                           // more than an hour: pause and say when
+    assert.equal(tooLong.result.stop.reason,"rate_limit");
+    assert.deepEqual(tooLong.long,[]);
+    assert.ok(tooLong.result.stop.retryAt>Date.now()+7000000);
+  });
+
+  test(name+" falls back to 30, 60 and 120 seconds without a Retry-After",async ()=>{
+    const {api,waits}=fixture(code,p=>p.endsWith("/batch")?new Response("",{status:429}):undefined);
+    const result=await api.downloadConversations(many(2),{});
+    assert.equal(result.stop.reason,"rate_limit");
+    assert.deepEqual(waits.filter(ms=>ms>=10000),[30000,60000,120000]);
   });
 
   test(name+" records the order of events without anything private",async ()=>{

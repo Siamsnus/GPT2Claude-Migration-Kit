@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit v3.0.3, console version. https://gpt2claude.com
+// GPT2Claude Migration Kit v3.0.4, console version. https://gpt2claude.com
 // Paste into the browser console on chatgpt.com while logged in. Same code as the Firefox extension.
 // Runs in this tab. Files can also come from provider download URLs. MIT License.
 (function() {
@@ -50,7 +50,7 @@
     } };
   })();
 
-// GPT2Claude Migration Kit — Export Engine v3.0.3
+// GPT2Claude Migration Kit — Export Engine v3.0.4
 // Core export logic — all API interaction happens here
 // Fixes: current_node traversal, batch ID matching, shared pagination,
 //        rich content handling, confirmed revisions, truncation recovery
@@ -60,13 +60,16 @@
 var G2C = (function() {
   "use strict";
 
-  var VERSION = "3.0.3";
+  var VERSION = "3.0.4";
   var BUILD = "";
   var _curMapping = null, _curPath = null, _inBranch = 0; // mapping of the chat being processed, for fragment checks
   var BATCH_SIZE = 10;
   var token = null;
   var accountInfo = null;
   var historyScope = null;
+  // Who is signed in, as a one-way fingerprint. Used to keep a paused export with its account.
+  var sessionUser = "";
+  var identity = null; // { mark, exact } or null when the account could not be read
   var logCallback = null;
   var warnings = [];
   var exportOpts = { includeThinking: true };
@@ -197,12 +200,22 @@ var G2C = (function() {
     var data = await resp.json();
     if (!data.accessToken) throw new Error("No token found. Please refresh chatgpt.com and try again.");
     token = data.accessToken;
+    sessionUser = data.user && data.user.id ? String(data.user.id) : "";
     log("Authenticated OK");
     await detectAccount();
     return token;
   }
 
+  async function sha256Hex(text) {
+    var digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text))));
+    return Array.from(digest, function(b) { return b.toString(16).padStart(2, "0"); }).join("");
+  }
+
   async function detectAccount() {
+    // Start clean: a failed or ambiguous lookup must not leave the previous account in place.
+    historyScope = null;
+    accountInfo = null;
+    identity = null;
     try {
       var resp = await fetch("https://chatgpt.com/backend-api/accounts/check/v4-2023-04-27", {
         credentials: "include", headers: { Authorization: "Bearer " + token }
@@ -213,12 +226,14 @@ var G2C = (function() {
       var keys = Object.keys(accounts).filter(function(k) { return k !== "default"; });
       if (keys.length === 0) return null;
       var acct = (accounts[keys[0]] || {}).account || {};
+      var canHash = !!(globalThis.crypto && crypto.subtle);
       // Without an unambiguous account, include the chats again. The local history
       // needs a stable scope, not the account details from the export.
-      if (keys.length === 1 && globalThis.crypto && crypto.subtle) {
-        var bytes = new TextEncoder().encode(String(acct.account_id || keys[0]));
-        var digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-        historyScope = Array.from(digest, function(b) { return b.toString(16).padStart(2, "0"); }).join("");
+      if (keys.length === 1 && canHash) historyScope = await sha256Hex(acct.account_id || keys[0]);
+      if (canHash) {
+        var ids = keys.map(function(k) { return String((accounts[k].account || {}).account_id || k); }).sort();
+        // With several workspaces the list is the same whichever one is open, so it is not exact.
+        identity = { mark: await sha256Hex(JSON.stringify([sessionUser, ids])), exact: keys.length === 1 };
       }
       accountInfo = {
         account_id: acct.account_id || keys[0],
@@ -1153,6 +1168,9 @@ var G2C = (function() {
   var RATE_WAITS = 3;
   var RATE_WAIT_MS = [30000, 60000, 120000];
 
+  var RATE_ASK_LIMIT_MS = 3600000; // a server asking for more than an hour pauses the export instead
+
+  // The wait the server asks for, in full. 0 when it gives none.
   function retryAfterMs(response) {
     try {
       var value = response.headers && response.headers.get ? response.headers.get("Retry-After") : null;
@@ -1163,7 +1181,7 @@ var G2C = (function() {
         seconds = isNaN(when) ? 0 : (when - Date.now()) / 1000;
       }
       if (!(seconds > 0)) return 0;
-      return Math.min(Math.ceil(seconds), 600) * 1000; // never sleep longer than ten minutes on a server's word
+      return Math.ceil(seconds) * 1000;
     } catch (_) { return 0; }
   }
 
@@ -1174,7 +1192,14 @@ var G2C = (function() {
     return stop;
   }
 
-  async function requestChat(request, signal) {
+  function rateLimitError(message, askedMs) {
+    var limit = new Error(message);
+    limit.name = "RateLimitError";
+    limit.retryAfterMs = askedMs || 0;
+    return limit;
+  }
+
+  async function requestChat(request, signal, onWait) {
     for (var attempt = 0; ; attempt++) {
       checkCancelled(signal);
       var response = await request();
@@ -1182,16 +1207,27 @@ var G2C = (function() {
       var asked = retryAfterMs(response);
       if (attempt >= RATE_WAITS) {
         event("rate_limit_stop", { waits: attempt, retry_after_s: asked / 1000 });
-        var limit = new Error("ChatGPT is still rate limiting after " + attempt + " waits.");
-        limit.name = "RateLimitError";
-        throw limit;
+        throw rateLimitError("ChatGPT is still rate limiting after " + attempt + " waits.", asked);
       }
+      if (asked > RATE_ASK_LIMIT_MS) {
+        event("rate_limit_stop", { waits: attempt, retry_after_s: asked / 1000, too_long: true });
+        throw rateLimitError("ChatGPT asked for a wait of more than an hour.", asked);
+      }
+      // Never retry sooner than the server asks.
       var wait = asked || RATE_WAIT_MS[attempt] || 120000;
       diag.rateWaits = (diag.rateWaits || 0) + 1;
       event("rate_limit", { attempt: attempt + 1, wait_s: wait / 1000, server_asked: !!asked });
-      log("Rate limited. Waiting " + Math.round(wait / 1000) + " seconds before retry " + (attempt + 1) + " of " + RATE_WAITS + ".", "error");
+      log("Rate limited. Waiting " + waitText(wait) + " before retry " + (attempt + 1) + " of " + RATE_WAITS +
+        (asked ? ", as ChatGPT asked." : "."), "error");
+      if (onWait) { try { onWait(wait); } catch (_) {} }
       await pause(wait, signal);
+      if (onWait) { try { onWait(0); } catch (_) {} }
     }
+  }
+
+  function waitText(ms) {
+    var seconds = Math.round(ms / 1000);
+    return seconds < 120 ? seconds + " seconds" : Math.round(seconds / 60) + " minutes";
   }
 
   function stopIfNeeded(error, signal) {
@@ -1236,6 +1272,9 @@ var G2C = (function() {
     var batchEnabled = true, batchStreak = 0, goneStreak = 0, batchCalls = 0, batchFailures = 0;
     var trouble = 0, stops = 0, running = true;
     var credited = 0, creditedSuccess = 0, warnedFailed = 0, lastFileCount = -1;
+    var owner = identity;         // the account this export belongs to
+    var provisional = [];         // readable copies the export stopped before checking
+    var retryAt = 0, onWait = typeof opts.onWait === "function" ? opts.onWait : null;
     event("download_start", { selected: conversations.length, to_fetch: total, batch_size: BATCH_SIZE });
 
     function parse(detail, meta) {
@@ -1253,7 +1292,7 @@ var G2C = (function() {
         return fetch("https://chatgpt.com/backend-api/share/" + encodeURIComponent(meta._share_id), {
           credentials: "include", headers: headers(), signal: signal
         });
-      }, signal);
+      }, signal, onWait);
       if (res.status !== 200) throw new Error("HTTP " + res.status);
       return parse(await res.json(), meta);
     }
@@ -1271,7 +1310,7 @@ var G2C = (function() {
     // Preserve readable partial data on failure, but never advance its history.
     async function collect(meta, detail) {
       checkCancelled(signal);
-      var conv = null, problem = null, counted = false;
+      var conv = null, problem = null, counted = false, askedAgain = false;
       if (detail) {
         try { conv = parse(detail, meta); } catch (_) { /* retry individually */ }
       }
@@ -1310,7 +1349,7 @@ var G2C = (function() {
           problem = conv ? "Could not verify completeness" : "No readable messages or response";
           if (/^HTTP \d{3}$/.test(error.message)) problem += " (" + error.message + ")";
         }
-        await pause(500, signal);
+        askedAgain = true;
       }
       if (problem) {
         if (!counted) trouble = 0;
@@ -1327,6 +1366,8 @@ var G2C = (function() {
       }
       if (records.length % 100 === 0) event("progress", { done: records.length, total: total, ok: success, failed: failed.length });
       if (onProgress) onProgress(records.length, total, meta.title || "Untitled", startTime);
+      // The caller pauses after an extra request, once this chat is safely recorded.
+      return askedAgain;
     }
 
     // One batch of up to ten chats. A temporary failure is retried, then only this batch falls
@@ -1346,7 +1387,7 @@ var G2C = (function() {
               headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
               body: JSON.stringify({ conversation_ids: batch.map(function(c) { return c.id; }) })
             });
-          }, signal);
+          }, signal, onWait);
           lastStatus = response.status;
           if (response.status === 200) {
             var data = await response.json();
@@ -1385,21 +1426,54 @@ var G2C = (function() {
       return new Map();
     }
 
+    // The export is stopping while chats from the current batch are already in memory.
+    // Keep every readable one in the file, marked as not checked. They stay on the missing
+    // list, get no history credit and are fetched again when the export continues.
+    function salvage(batch, from, byId) {
+      for (var k = from; k < batch.length; k++) {
+        var detail = byId.get(batch[k].id);
+        if (!detail) continue;
+        try {
+          var copy = parse(detail, batch[k]);
+          copy.unverified = true;
+          copy.error = "Not checked: the export stopped before this chat was verified. It will be downloaded again.";
+          provisional.push(copy);
+        } catch (_) { /* nothing readable to keep */ }
+      }
+      if (provisional.length) event("kept_unchecked", { chats: provisional.length });
+    }
+
     async function run() {
       var stop = null;
+      provisional = [];
+      retryAt = 0;
       try {
         while (cursor < queue.length) {
           checkCancelled(signal);
-          if (queue[cursor]._shared) { await collect(queue[cursor], null); cursor++; continue; }
+          if (queue[cursor]._shared) {
+            var sharedAsked = await collect(queue[cursor], null);
+            cursor++;
+            if (sharedAsked) await pause(500, signal);
+            continue;
+          }
           var batch = [];
           for (var b = cursor; b < queue.length && batch.length < BATCH_SIZE && !queue[b]._shared; b++) batch.push(queue[b]);
           var byId = await fetchBatch(batch);
-          for (var r = 0; r < batch.length; r++) { await collect(batch[r], byId.get(batch[r].id)); cursor++; }
+          for (var r = 0; r < batch.length; r++) {
+            var asked;
+            try { asked = await collect(batch[r], byId.get(batch[r].id)); }
+            catch (error) { salvage(batch, r, byId); throw error; }
+            cursor++;
+            if (asked) {
+              try { await pause(500, signal); }
+              catch (error) { salvage(batch, r + 1, byId); throw error; }
+            }
+          }
           if (cursor < queue.length) await pause(500, signal);
         }
       } catch (error) {
         if (error.name === "AbortError") stop = "cancelled";
-        else if (error.name === "RateLimitError") stop = "rate_limit";
+        else if (error.name === "RateLimitError") { stop = "rate_limit"; if (error.retryAfterMs) retryAt = Date.now() + error.retryAfterMs; }
         else if (error.name === "ExportStop") stop = error.reason;
         else { stop = "error"; log("The export stopped: " + error.message, "error"); }
       }
@@ -1431,19 +1505,22 @@ var G2C = (function() {
         stops++;
         file.incomplete = {
           reason: stop, stopped_at: new Date().toISOString(),
-          selected: total, included: records.length, missing: missing.length,
+          selected: total, included: records.length, missing: missing.length, unverified: provisional.length,
           missing_ids: missing.map(function(chat) { return chat.id; }),
-          note: "This export stopped early. The chats listed in missing_ids are not in this file."
+          note: "This export stopped early. The chats listed in missing_ids still have to be downloaded." +
+            (provisional.length ? " " + provisional.length + " of them are in this file as unchecked copies, marked \"unverified\"." : "")
         };
         notes = notes.concat(["INCOMPLETE EXPORT: " + records.length + " of " + total + " selected chats are in this file. " +
-          missing.length + " were not downloaded. " + STOP_TEXT[stop] + "."]);
+          missing.length + " still have to be downloaded" +
+          (provisional.length ? ", " + provisional.length + " of which are included as unchecked copies" : "") + ". " + STOP_TEXT[stop] + "."]);
         log(STOP_TEXT[stop] + ". " + records.length + " of " + total + " chats are kept.", "error");
       }
       file.options = { include_branches: options.includeBranches, include_thinking: options.includeThinking };
       file.warnings = notes;
       file.total_conversations = total;
       file.branch_summary = branches;
-      file.conversations = records.slice();
+      file.conversations = stop ? records.concat(provisional) : records.slice();
+      var held = records.length + (stop ? provisional.length : 0);
       diag.download = { requested: total, success: success, errors: failed.length,
         skipped_incremental: conversations.length - total, truncation_candidates: checked, truncation_recovered: recovered,
         missing: missing.length, stops: stops, batch_requests: batchCalls, batch_failures: batchFailures,
@@ -1452,17 +1529,17 @@ var G2C = (function() {
       var bytes = new Blob([json]).size, size = fmtBytes(bytes);
       var filename = stop ? "chatgpt_conversations_INCOMPLETE.json" : "chatgpt_all_conversations.json";
       // A stop before anything was collected has nothing worth a file.
-      var worthSaving = stop ? records.length > 0 : total > 0;
+      var worthSaving = stop ? held > 0 : total > 0;
       function downloadAgain() {
         if (worthSaving) downloadFile(json, filename, "application/json");
       }
       event(stop ? "stopped" : "finished", { reason: stop || "complete", done: records.length, total: total, ok: success,
-        failed: failed.length, missing: missing.length });
+        failed: failed.length, missing: missing.length, unchecked: stop ? provisional.length : 0 });
       // A second stop with nothing new collected would only save the same file again.
-      if (worthSaving && !(stop && records.length === lastFileCount)) {
+      if (worthSaving && !(stop && held === lastFileCount)) {
         downloadAgain();
-        lastFileCount = records.length;
-        event("file_requested", { complete: !stop, chats: records.length, kb: Math.round(bytes / 1024) });
+        lastFileCount = held;
+        event("file_requested", { complete: !stop, chats: held, kb: Math.round(bytes / 1024) });
       }
 
       // History is credited only for what this file holds, and only once the user says it is saved.
@@ -1487,17 +1564,33 @@ var G2C = (function() {
       }
 
       // Carry on from the first missing chat, in this tab, with everything collected so far.
-      function resume(nextSignal) {
+      // Only for the account the export started under: before any chat is requested, the
+      // sign-in is read again and compared. On a mismatch nothing is fetched, saved or credited.
+      function resume(nextSignal, allow) {
         if (!stop || !missing.length) return Promise.reject(new Error("Nothing left to continue"));
         if (running) return Promise.reject(new Error("The export is already running"));
         running = true;
-        signal = nextSignal;
-        trouble = 0;
         return (async function() {
           try {
-            token = null; // the sign-in may have expired while paused
+            token = null; // the sign-in may have expired, or changed, while paused
             await authenticate();
+            var now = identity;
+            if (owner && now && owner.mark !== now.mark) {
+              event("resume_blocked", { account_changed: true });
+              var changed = new Error("You are signed in to a different ChatGPT account than the one this export started with. " +
+                "Switch back to that account, then continue. Nothing was requested or changed.");
+              changed.name = "AccountChanged";
+              throw changed;
+            }
+            if (!(owner && now && owner.exact && now.exact) && !(allow && allow.sameAccountConfirmed)) {
+              event("resume_blocked", { account_changed: false });
+              var unsure = new Error("The kit could not confirm that this is the same ChatGPT account and workspace the export started with.");
+              unsure.name = "AccountUnconfirmed";
+              throw unsure;
+            }
           } catch (error) { running = false; throw error; }
+          signal = nextSignal;
+          trouble = 0;
           event("resumed", { done: records.length, remaining: queue.length - cursor });
           log("Continuing the export: " + (queue.length - cursor) + " chats left.");
           return run();
@@ -1509,7 +1602,8 @@ var G2C = (function() {
         elapsed: seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m " + seconds % 60 + "s",
         branches: branches, warnings: file.warnings, output: file, confirmSaved: confirmSaved, downloadAgain: downloadAgain,
         filename: filename, incomplete: !!stop,
-        stop: stop ? { reason: stop, text: STOP_TEXT[stop], included: records.length, selected: total, missing: missing.length } : null,
+        stop: stop ? { reason: stop, text: STOP_TEXT[stop], included: records.length, selected: total, missing: missing.length,
+          unverified: provisional.length, retryAt: retryAt || null } : null,
         resume: stop && missing.length ? resume : null };
     }
 
@@ -2138,7 +2232,7 @@ var G2C = (function() {
   };
 })();
 
-// GPT2Claude Migration Kit — Panel UI Controller v3.0.3
+// GPT2Claude Migration Kit — Panel UI Controller v3.0.4
 // Fixes: wired settings, error display, notifications, model filter
 // v2.8: branch toggle, visible warnings, Library and generated-image export
 
@@ -2679,7 +2773,8 @@ var G2C = (function() {
     showProgress(toDownload.length);
     try {
       var result = await G2C.downloadConversations(toDownload, skipIds, onDownloadProgress,
-        { signal: currentDownload.signal, includeBranches: settings.includeBranches !== false, includeThinking: settings.includeThinking !== false });
+        { signal: currentDownload.signal, includeBranches: settings.includeBranches !== false, includeThinking: settings.includeThinking !== false,
+          onWait: onDownloadWait });
       afterDownload(result);
     } catch (e) {
       // Nothing was collected (for example the sign-in failed before the first chat).
@@ -2730,6 +2825,24 @@ var G2C = (function() {
     }
   }
 
+  function clockTime(ms) {
+    return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  // ChatGPT asked the export to wait. Say until when, so a long wait does not look like a hang.
+  function onDownloadWait(ms) {
+    var title = document.getElementById("g2c-dl-title"), left = document.getElementById("g2c-dl-remaining");
+    if (!title) return;
+    if (ms > 0) {
+      title.textContent = "ChatGPT asked the export to wait";
+      if (left) left.textContent = "Trying again at " + clockTime(Date.now() + ms) + ". Keep this tab open.";
+    } else {
+      title.textContent = "Continuing…";
+      if (left) left.textContent = "";
+      downloadMark = { at: Date.now(), done: Number((document.getElementById("g2c-dl-done") || {}).textContent) || 0 };
+    }
+  }
+
   function afterDownload(result) {
     // Stopped before a single chat was collected: nothing to keep, nothing to show.
     if (result.incomplete && result.stop.included === 0 && result.stop.reason === "cancelled") {
@@ -2754,18 +2867,28 @@ var G2C = (function() {
   }
 
   // Carry on with a paused export in this tab. The chats already collected stay in memory.
-  async function continueDownload(result) {
+  async function continueDownload(result, allow) {
     if (currentDownload || !result.resume) return;
     currentDownload = new AbortController();
-    showProgress(result.stop.selected, result.stop.included);
+    var again = false;
     try {
-      afterDownload(await result.resume(currentDownload.signal));
+      // The engine checks the account before it shows progress or requests anything.
+      var pending = result.resume(currentDownload.signal, allow);
+      showProgress(result.stop.selected, result.stop.included);
+      afterDownload(await pending);
     } catch (e) {
-      addLog("Could not continue. " + e.message, "error");
-      showComplete(result, "Could not continue: " + e.message);
+      if (e.name === "AccountUnconfirmed" && !allow) {
+        again = confirm("The kit could not confirm that you are in the same ChatGPT account and workspace as when this export started.\n\n" +
+          "Continue only if you have not switched account or workspace. Otherwise press Cancel and switch back first.");
+        if (!again) showComplete(result, "Not continued. Switch back to the account and workspace this export started with, then continue.");
+      } else {
+        addLog("Could not continue. " + e.message, "error");
+        showComplete(result, e.name === "AccountChanged" ? e.message : "Could not continue: " + e.message);
+      }
     } finally {
       currentDownload = null;
     }
+    if (again) return continueDownload(result, { sameAccountConfirmed: true });
   }
 
   // ── Completion (fix #8: show errors and failed list) ──
@@ -2799,10 +2922,15 @@ var G2C = (function() {
         '<div class="g2c-complete-title">' + (paused ? 'Export paused' : result.errors > 0 ? 'Check incomplete chats' : hasWarn ? 'Review export warnings' : 'Check your download') + '</div>' +
         (paused
           ? '<div class="g2c-complete-sub">' + stop.included + ' of ' + stop.selected + ' chats kept · ' + stop.missing + ' still to download</div>' +
+            (stop.unverified ? '<div style="font-size:12px;margin-top:6px;color:#a39f94">' + stop.unverified + ' more ' + (stop.unverified === 1 ? 'chat is' : 'chats are') +
+              ' in the file as unchecked ' + (stop.unverified === 1 ? 'copy' : 'copies') + ' and will be downloaded again.</div>' : '') +
+            (stop.retryAt && stop.retryAt > Date.now() + 60000 ? '<div style="font-size:12px;margin-top:6px;color:#ffb224">ChatGPT asked to wait until ' + esc(clockTime(stop.retryAt)) + ' before trying again.</div>' : '') +
             '<div style="font-size:12px;margin-top:6px;color:#ffb224">' + esc(stop.text) + '. ' +
               (stop.included > 0
                 ? 'What was downloaded is saved as <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '), marked as incomplete.'
-                : 'No chat was downloaded yet, so no file was saved.') + '</div>'
+                : stop.unverified > 0
+                  ? 'The unchecked copies are saved as <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '), marked as incomplete.'
+                  : 'No chat was downloaded yet, so no file was saved.') + '</div>'
           : '<div class="g2c-complete-sub">' + chatCount(result.success) + ' · ' + esc(result.size) + ' · ' + esc(result.elapsed) + '</div>') +
         (notice ? '<div style="font-size:12px;margin-top:6px;color:#ff7a6b">' + esc(notice) + '</div>' : '') +
         branchHtml +
@@ -2816,7 +2944,7 @@ var G2C = (function() {
         '<div class="g2c-btn-sub" role="status" id="g2c-save-status">' + (paused
           ? 'Confirm to skip these ' + result.success + ' chats next time. The missing chats stay selected. Keep this tab open if you want to continue here.'
           : 'Confirm after checking Downloads to update history. Only readable, verified chats count.') + '</div>' : '') +
-        (!paused || stop.included > 0 ? '<button class="g2c-export-btn" id="g2c-redownload">Download again</button>' : '') +
+        (!paused || stop.included + (stop.unverified || 0) > 0 ? '<button class="g2c-export-btn" id="g2c-redownload">Download again</button>' : '') +
         '<button class="g2c-export-btn" id="g2c-reselect">Return to selection</button>' +
       '</div>' +
       '<div class="g2c-whatsnext">' +
@@ -3134,5 +3262,5 @@ var G2C = (function() {
 })();
 
   browser.runtime._open();
-  return "GPT2Claude Migration Kit v3.0.3: panel opened.";
+  return "GPT2Claude Migration Kit v3.0.4: panel opened.";
 })();

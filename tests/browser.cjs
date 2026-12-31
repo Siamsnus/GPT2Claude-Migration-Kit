@@ -9,7 +9,7 @@ const capture=process.argv.includes("--screenshots");
 const guideShots=process.argv.includes("--guide-screenshots");
 const screenshot=name=>path.join(root,"docs/img",name+".png");
 const fixture=(id,title,messages,update_time=1767142800)=>({id,title,update_time,model:"GPT-5",messages:messages.map(([role,content,alternatives])=>({role,content,alternatives}))});
-const data={format_version:8,tool:"GPT2Claude Migration Kit v3.0.3",conversations:[
+const data={format_version:8,tool:"GPT2Claude Migration Kit v3.0.4",conversations:[
   fixture("team's-notes","A weekend in Kyoto",[
     ["user","We have two days in Kyoto. Can we fit a walk along the river between the bookshops and dinner?"],
     ["assistant","**Saturday · Along the Kamo River**\n\nStart at the used bookshops on Teramachi. Walk east to the river and follow the path south. Cross at Shijo before dinner in Gion.",[{content:"Try a quiet walk north from Sanjo instead."}]],

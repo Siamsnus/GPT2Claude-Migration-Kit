@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "GPT2Claude Migration Kit",
-  "version": "3.0.3",
+  "version": "3.0.4",
   "description": "Export your ChatGPT memories, conversations, and custom instructions — and bring them to Claude.",
   "homepage_url": "https://gpt2claude.com",
   "author": "Siamsnus",

@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit — Panel UI Controller v3.0.3
+// GPT2Claude Migration Kit — Panel UI Controller v3.0.4
 // Fixes: wired settings, error display, notifications, model filter
 // v2.8: branch toggle, visible warnings, Library and generated-image export
 
@@ -539,7 +539,8 @@
     showProgress(toDownload.length);
     try {
       var result = await G2C.downloadConversations(toDownload, skipIds, onDownloadProgress,
-        { signal: currentDownload.signal, includeBranches: settings.includeBranches !== false, includeThinking: settings.includeThinking !== false });
+        { signal: currentDownload.signal, includeBranches: settings.includeBranches !== false, includeThinking: settings.includeThinking !== false,
+          onWait: onDownloadWait });
       afterDownload(result);
     } catch (e) {
       // Nothing was collected (for example the sign-in failed before the first chat).
@@ -590,6 +591,24 @@
     }
   }
 
+  function clockTime(ms) {
+    return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  // ChatGPT asked the export to wait. Say until when, so a long wait does not look like a hang.
+  function onDownloadWait(ms) {
+    var title = document.getElementById("g2c-dl-title"), left = document.getElementById("g2c-dl-remaining");
+    if (!title) return;
+    if (ms > 0) {
+      title.textContent = "ChatGPT asked the export to wait";
+      if (left) left.textContent = "Trying again at " + clockTime(Date.now() + ms) + ". Keep this tab open.";
+    } else {
+      title.textContent = "Continuing…";
+      if (left) left.textContent = "";
+      downloadMark = { at: Date.now(), done: Number((document.getElementById("g2c-dl-done") || {}).textContent) || 0 };
+    }
+  }
+
   function afterDownload(result) {
     // Stopped before a single chat was collected: nothing to keep, nothing to show.
     if (result.incomplete && result.stop.included === 0 && result.stop.reason === "cancelled") {
@@ -614,18 +633,28 @@
   }
 
   // Carry on with a paused export in this tab. The chats already collected stay in memory.
-  async function continueDownload(result) {
+  async function continueDownload(result, allow) {
     if (currentDownload || !result.resume) return;
     currentDownload = new AbortController();
-    showProgress(result.stop.selected, result.stop.included);
+    var again = false;
     try {
-      afterDownload(await result.resume(currentDownload.signal));
+      // The engine checks the account before it shows progress or requests anything.
+      var pending = result.resume(currentDownload.signal, allow);
+      showProgress(result.stop.selected, result.stop.included);
+      afterDownload(await pending);
     } catch (e) {
-      addLog("Could not continue. " + e.message, "error");
-      showComplete(result, "Could not continue: " + e.message);
+      if (e.name === "AccountUnconfirmed" && !allow) {
+        again = confirm("The kit could not confirm that you are in the same ChatGPT account and workspace as when this export started.\n\n" +
+          "Continue only if you have not switched account or workspace. Otherwise press Cancel and switch back first.");
+        if (!again) showComplete(result, "Not continued. Switch back to the account and workspace this export started with, then continue.");
+      } else {
+        addLog("Could not continue. " + e.message, "error");
+        showComplete(result, e.name === "AccountChanged" ? e.message : "Could not continue: " + e.message);
+      }
     } finally {
       currentDownload = null;
     }
+    if (again) return continueDownload(result, { sameAccountConfirmed: true });
   }
 
   // ── Completion (fix #8: show errors and failed list) ──
@@ -659,10 +688,15 @@
         '<div class="g2c-complete-title">' + (paused ? 'Export paused' : result.errors > 0 ? 'Check incomplete chats' : hasWarn ? 'Review export warnings' : 'Check your download') + '</div>' +
         (paused
           ? '<div class="g2c-complete-sub">' + stop.included + ' of ' + stop.selected + ' chats kept · ' + stop.missing + ' still to download</div>' +
+            (stop.unverified ? '<div style="font-size:12px;margin-top:6px;color:#a39f94">' + stop.unverified + ' more ' + (stop.unverified === 1 ? 'chat is' : 'chats are') +
+              ' in the file as unchecked ' + (stop.unverified === 1 ? 'copy' : 'copies') + ' and will be downloaded again.</div>' : '') +
+            (stop.retryAt && stop.retryAt > Date.now() + 60000 ? '<div style="font-size:12px;margin-top:6px;color:#ffb224">ChatGPT asked to wait until ' + esc(clockTime(stop.retryAt)) + ' before trying again.</div>' : '') +
             '<div style="font-size:12px;margin-top:6px;color:#ffb224">' + esc(stop.text) + '. ' +
               (stop.included > 0
                 ? 'What was downloaded is saved as <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '), marked as incomplete.'
-                : 'No chat was downloaded yet, so no file was saved.') + '</div>'
+                : stop.unverified > 0
+                  ? 'The unchecked copies are saved as <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '), marked as incomplete.'
+                  : 'No chat was downloaded yet, so no file was saved.') + '</div>'
           : '<div class="g2c-complete-sub">' + chatCount(result.success) + ' · ' + esc(result.size) + ' · ' + esc(result.elapsed) + '</div>') +
         (notice ? '<div style="font-size:12px;margin-top:6px;color:#ff7a6b">' + esc(notice) + '</div>' : '') +
         branchHtml +
@@ -676,7 +710,7 @@
         '<div class="g2c-btn-sub" role="status" id="g2c-save-status">' + (paused
           ? 'Confirm to skip these ' + result.success + ' chats next time. The missing chats stay selected. Keep this tab open if you want to continue here.'
           : 'Confirm after checking Downloads to update history. Only readable, verified chats count.') + '</div>' : '') +
-        (!paused || stop.included > 0 ? '<button class="g2c-export-btn" id="g2c-redownload">Download again</button>' : '') +
+        (!paused || stop.included + (stop.unverified || 0) > 0 ? '<button class="g2c-export-btn" id="g2c-redownload">Download again</button>' : '') +
         '<button class="g2c-export-btn" id="g2c-reselect">Return to selection</button>' +
       '</div>' +
       '<div class="g2c-whatsnext">' +
