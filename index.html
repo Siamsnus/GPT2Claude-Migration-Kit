@@ -12,7 +12,7 @@
 <link rel="icon" href="https://gpt2claude.com/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="https://gpt2claude.com/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="GPT2Claude Migration Kit">
+<meta property="og:site_name" content="GPT2Claude">
 <meta property="og:title" content="Move from ChatGPT to Claude with GPT2Claude">
 <meta property="og:description" content="Save a searchable copy of your chats, import memories and continue a project in Claude. Follow the illustrated guide or open an existing export.">
 <meta property="og:image:alt" content="GPT2Claude Migration Kit and its offline conversation viewer">
@@ -31,7 +31,7 @@
       "name": "GPT2Claude Migration Kit",
       "url": "https://gpt2claude.com/",
       "applicationCategory": "BrowserApplication",
-      "operatingSystem": "Desktop Firefox 140+, Chrome, Edge and Brave. Safari on macOS is untested.",
+      "operatingSystem": "Windows, macOS, Linux",
       "softwareVersion": "3.0.5",
       "downloadUrl": "https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.5/gpt2claude-migration-kit-3.0.5.xpi",
       "description": "Free, open-source tool for exporting ChatGPT memories, conversations, custom instructions, Library files and generated images. Browse saved chats offline and choose what to share with Claude.",
@@ -41,15 +41,33 @@
         "priceCurrency": "USD"
       },
       "license": "https://opensource.org/licenses/MIT",
-      "codeRepository": "https://github.com/siamsnus/GPT2Claude-Migration-Kit",
       "author": {
-        "@type": "Organization",
-        "name": "Siamsnus",
-        "url": "https://www.siamsnus.com"
+        "@id": "https://www.siamsnus.com/#organization"
+      },
+      "@id": "https://gpt2claude.com/#app-software",
+      "publisher": {
+        "@id": "https://www.siamsnus.com/#organization"
+      },
+      "mainEntityOfPage": {
+        "@id": "https://gpt2claude.com/"
+      },
+      "softwareRequirements": "Firefox 140 or later for the extension. Desktop Chrome, Edge or Brave for the console script.",
+      "softwareHelp": {
+        "@type": "WebPageElement",
+        "@id": "https://gpt2claude.com/#walkthrough",
+        "url": "https://gpt2claude.com/#walkthrough",
+        "name": "Your first ChatGPT export"
       }
     },
     {
       "@type": "FAQPage",
+      "@id": "https://gpt2claude.com/#faq",
+      "url": "https://gpt2claude.com/#faq",
+      "name": "Questions about moving from ChatGPT to Claude",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://gpt2claude.com/"
+      },
       "mainEntity": [
         {
           "@type": "Question",
@@ -122,6 +140,68 @@
             "@type": "Answer",
             "text": "Include the kit version, your browser and the steps that led to the problem. Use invented examples. The Debug tab lets you preview a diagnostic summary. Review it before sharing and keep raw chats, account files and private links out of public issues."
           }
+        }
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://gpt2claude.com/",
+      "name": "Move from ChatGPT to Claude | Free GPT2Claude Migration Kit",
+      "url": "https://gpt2claude.com/",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://gpt2claude.com/#website"
+      },
+      "mainEntity": {
+        "@id": "https://gpt2claude.com/#app-software"
+      },
+      "hasPart": {
+        "@id": "https://gpt2claude.com/#faq"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://gpt2claude.com/#website",
+      "name": "GPT2Claude",
+      "alternateName": "GPT2Claude Migration Kit",
+      "url": "https://gpt2claude.com/",
+      "inLanguage": "en",
+      "publisher": {
+        "@id": "https://www.siamsnus.com/#organization"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://www.siamsnus.com/#organization",
+      "name": "Siamsnus",
+      "legalName": "Siamsnus Co., LTD",
+      "url": "https://www.siamsnus.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://www.siamsnus.com/wp-content/uploads/2023/09/siamsnus-logo-90-black-square-300x300.png"
+      },
+      "sameAs": [
+        "https://github.com/Siamsnus",
+        "https://www.facebook.com/siamsnus",
+        "https://twitter.com/siamsnus"
+      ]
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://gpt2claude.com/#source",
+      "name": "GPT2Claude Migration Kit source code",
+      "codeRepository": "https://github.com/Siamsnus/GPT2Claude-Migration-Kit",
+      "license": "https://opensource.org/licenses/MIT",
+      "programmingLanguage": "JavaScript",
+      "author": {
+        "@id": "https://www.siamsnus.com/#organization"
+      },
+      "targetProduct": [
+        {
+          "@id": "https://gpt2claude.com/#app-software"
+        },
+        {
+          "@id": "https://gpt2claude.com/viewer#app-software"
         }
       ]
     }
@@ -334,6 +414,17 @@
     ol.steps li{padding-left:34px}
   }
   @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  /* Leave the screenshot links available for full-size viewing. */
+  .preview > a {display:block}
+  figure figcaption.with-tip{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;text-align:left}
+  .with-tip > span{min-width:0;overflow-wrap:anywhere}
+  .tip-toggle{flex:none;display:inline-flex;gap:5px;align-items:center;justify-content:center;min-width:60px;min-height:32px;padding:4px 9px;border:1px solid #68502a;border-radius:4px;color:var(--amber);background:#1b170f;font:600 13px/1.25 var(--sans);cursor:pointer}
+  .tip-toggle::before{content:"i";display:grid;place-items:center;font:bold 11px/1 var(--sans);width:14px;height:14px;border:1px solid currentColor;border-radius:50%}
+  .tip-toggle:hover,.tip-toggle[aria-expanded="true"]{background:var(--amber);border-color:var(--amber);color:var(--on-amber)}
+  .image-hint{position:fixed;z-index:30;box-sizing:border-box;width:max-content;max-width:min(310px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:11px 14px;border:1px solid #675331;border-left:3px solid var(--amber);border-radius:4px;box-shadow:0 6px 22px #0009;color:var(--ink);background:#211e17;font:400 14px/1.5 var(--sans);overflow-wrap:anywhere}
+  .image-hint[hidden]{display:none}
+  @media(pointer:coarse){.tip-toggle{min-height:44px;min-width:66px}}
+  @media(forced-colors:active){.image-hint,.tip-toggle{border:1px solid ButtonText}}
 </style>
 </head>
 <body>
@@ -963,6 +1054,131 @@ First, summarise what is settled and flag anything unclear. Then help me [next t
       btn.disabled = false;
     }
   });
+})();
+</script>
+<script>
+// Image links keep their original actions. Descriptions are also available to screen readers.
+(function () {
+  const photos = {
+    viewer: ["the conversation viewer", "Search for a phrase from a message, even if you’ve forgotten the chat title. Use the arrows beside a reply to compare versions."],
+    panel: ["the export panel", "Use Export to choose what to save. If the panel is missing, check that ChatGPT is open in the same tab."],
+    firefox: ["the Firefox menu", "Open the extension from a signed-in ChatGPT tab. If you just installed it, reload that tab before opening the panel."],
+    export: ["the Memories button", "For a first try, choose Memories. The small Markdown file is easier to review than a full conversation archive."],
+    files: ["choosing files", "Open chatgpt_memories.md for saved preferences. For a large chat archive, you can select several numbered JSON files together."],
+    review: ["reviewing a memory", "Copy just the sentence you want Claude to remember. Leave unrelated plans and private details out."],
+    check: ["checking your transfer", "Search for a distinctive word like “metric”. Check that Claude kept the units and the context, such as cooking."]
+  };
+  const browsers = {
+    firefox: "Firefox uses the signed extension. Open the puzzle piece in the toolbar to find GPT2Claude.",
+    chrome: "Use the Console in the signed-in ChatGPT tab. Review the script before running it.",
+    edge: "In Edge, open DevTools in the ChatGPT tab and select Console. The Firefox installer is for Firefox only.",
+    brave: "In Brave, select Console inside Developer Tools. Keep the ChatGPT tab open until the export finishes.",
+    safari: "These steps cover Safari on Mac and are untested. You can also open an official ChatGPT export in the viewer."
+  };
+  let current, timer, nextId = 0;
+  function dismiss() {
+    clearTimeout(timer);
+    if (!current) return;
+    current.tip.hidden = true;
+    if (current.button) current.button.setAttribute("aria-expanded", "false");
+    current = null;
+  }
+  function place() {
+    if (!current) return;
+    const {anchor, tip} = current;
+    const rect = anchor.getBoundingClientRect();
+    const width = document.documentElement.clientWidth, height = window.innerHeight;
+    if (!rect.width || rect.bottom <= 0 || rect.top >= height) return dismiss();
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    const left = Math.max(12, Math.min(width - w - 12, rect.left + (rect.width - w) / 2));
+    // Keep the part of the screenshot the tip describes in view whenever possible.
+    const below = (current.button ? current.button.parentElement.getBoundingClientRect().bottom : rect.bottom) + 6;
+    const above = current.link.getBoundingClientRect().top - h - 6;
+    const fitsBelow = below + h <= height - 12;
+    let top = above;
+    if (fitsBelow && (current.pinned || above < 12)) top = below;
+    else if (above < 12) top = current.pinned ? rect.top - h - 6 : height - h - 12;
+    tip.style.left = Math.round(left) + "px";
+    tip.style.top = Math.max(12, Math.round(top)) + "px";
+  }
+  function show(item, pinned) {
+    clearTimeout(timer);
+    if (current === item && !pinned) return;
+    dismiss();
+    current = item;
+    item.pinned = pinned;
+    item.anchor = pinned && item.button ? item.button : item.link;
+    item.tip.hidden = false;
+    if (item.button) item.button.setAttribute("aria-expanded", "true");
+    place();
+  }
+  function connect(link, message, label) {
+    const tip = document.createElement("div");
+    tip.id = "image-hint-" + (++nextId);
+    tip.className = "image-hint";
+    tip.setAttribute("role", "tooltip");
+    tip.textContent = message;
+    tip.hidden = true;
+    document.body.appendChild(tip);
+    link.setAttribute("aria-describedby", tip.id);
+    const item = {link, tip};
+    if (label) {
+      const caption = link.closest("figure").querySelector("figcaption");
+      const text = document.createElement("span");
+      text.append(...Array.from(caption.childNodes));
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "tip-toggle";
+      button.textContent = "Tip";
+      button.setAttribute("aria-label", "Tip for " + label);
+      button.setAttribute("aria-controls", tip.id);
+      button.setAttribute("aria-expanded", "false");
+      button.setAttribute("aria-describedby", tip.id);
+      caption.classList.add("with-tip");
+      caption.append(text, button);
+      item.button = button;
+      button.addEventListener("click", () => {
+        if (current === item && item.pinned) dismiss();
+        else show(item, true);
+      });
+    }
+    link.addEventListener("pointerenter", e => {
+      if (e.pointerType === "touch" || (current && current.pinned)) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => show(item, false), 220);
+    });
+    function leave() {
+      clearTimeout(timer);
+      if (current === item && !item.pinned && !link.matches(":focus-visible"))
+        timer = setTimeout(dismiss, 300);
+    }
+    link.addEventListener("pointerleave", leave);
+    tip.addEventListener("pointerenter", () => clearTimeout(timer));
+    tip.addEventListener("pointerleave", leave);
+    link.addEventListener("focus", () => {
+      if (link.matches(":focus-visible")) show(item, false);
+    });
+    link.addEventListener("blur", () => { if (current === item && !item.pinned) dismiss(); });
+    link.addEventListener("click", e => {
+      dismiss();
+      if (!label && e.pointerType === "touch" && link.getAttribute("role") === "tab") show(item, true);
+    });
+  }
+  document.querySelectorAll("figure > a > img, .pick img, .browser-list img").forEach(img => {
+    const key = new URL(img.src).pathname.split("/").pop().replace(/\.png$/, "");
+    const link = img.closest("a");
+    if (img.closest("figure") && photos[key]) connect(link, photos[key][1], photos[key][0]);
+    else if (browsers[key]) connect(link, browsers[key]);
+  });
+  function outside(e) {
+    if (current && ![current.tip, current.link, current.button].some(el => el && el.contains(e.target))) dismiss();
+  }
+  document.addEventListener("pointerdown", outside);
+  document.addEventListener("focusin", outside);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") dismiss(); });
+  window.addEventListener("hashchange", dismiss);
+  window.addEventListener("resize", place);
+  window.addEventListener("scroll", place, {passive:true});
 })();
 </script>
 </body>

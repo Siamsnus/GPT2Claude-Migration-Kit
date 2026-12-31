@@ -5,6 +5,46 @@ const path=require("node:path");
 const assert=require("node:assert/strict");
 const root=path.resolve(__dirname,"..");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
+async function checkSchema(page,selector,count){
+  const graph=JSON.parse(await page.locator('script[type="application/ld+json"]').textContent())["@graph"];
+  const one=type=>{
+    const matches=graph.filter(item=>item["@type"]===type);
+    assert.equal(matches.length,1,type);
+    return matches[0];
+  };
+  const canonical=await page.locator('link[rel="canonical"]').getAttribute("href");
+  const site=one("WebSite"), webPage=one("WebPage"), faq=one("FAQPage"), publisher=one("Organization");
+  assert.equal(site.name,"GPT2Claude");
+  assert.equal(site.url,"https://gpt2claude.com/");
+  assert.equal(site.publisher["@id"],publisher["@id"]);
+  assert.equal(webPage.isPartOf["@id"],site["@id"]);
+  assert.equal(webPage.url,canonical);
+  assert.equal(webPage.hasPart["@id"],faq["@id"]);
+  assert.equal(faq.url,canonical+selector);
+  const questions=await page.locator(selector+" details").evaluateAll(items=>items.map(item=>({
+    "@type":"Question",name:item.querySelector("summary").textContent.trim(),
+    acceptedAnswer:{"@type":"Answer",text:item.querySelector("p").textContent.trim()}
+  })));
+  assert.equal(questions.length,count);
+  assert.deepEqual(faq.mainEntity,questions);
+  const app=one(canonical===site.url?"SoftwareApplication":"WebApplication");
+  assert.equal(app.publisher["@id"],publisher["@id"]);
+  assert.equal(webPage.mainEntity["@id"],app["@id"]);
+  assert.ok(!("codeRepository" in app));
+  if(canonical===site.url){
+    const source=one("SoftwareSourceCode");
+    assert.equal(source.codeRepository,"https://github.com/Siamsnus/GPT2Claude-Migration-Kit");
+    assert.ok(source.targetProduct.some(item=>item["@id"]===app["@id"]));
+    assert.ok(publisher.logo.url.startsWith("https://"));
+    assert.ok(publisher.sameAs.includes("https://github.com/Siamsnus"));
+  }else{
+    const trail=one("BreadcrumbList");
+    assert.equal(trail["@id"],webPage.breadcrumb["@id"]);
+    const names=await page.locator('.crumbs a, .crumbs [aria-current="page"]').allTextContents();
+    assert.deepEqual(trail.itemListElement.map(i=>i.name),names);
+    assert.deepEqual(trail.itemListElement.map(i=>i.item["@id"]),[site.url,canonical]);
+  }
+}
 const capture=process.argv.includes("--screenshots");
 const guideShots=process.argv.includes("--guide-screenshots");
 const screenshot=name=>path.join(root,"docs/img",name+".png");
@@ -84,7 +124,7 @@ async function run(browser){
   }
   assert.equal(await page.locator("h1").count(),1);
   assert.match(await page.locator("#open-json h2").innerText(),/conversations\.json/);
-  assert.equal(await page.locator("#viewer-faq details").count(),6);
+  await checkSchema(page,"#viewer-faq",6);
   assert.equal(await page.locator('#viewer-faq a[href="https://gpt2claude.com/persona#transfer"]').count(),1);
   await page.setViewportSize({width:320,height:740});
   await page.locator("#viewer-faq details").evaluateAll(items=>items.forEach(item=>item.open=true));
@@ -237,13 +277,27 @@ async function run(browser){
     assert.equal(await page.locator("#firefox-download").getAttribute("href"),release);
   }
   assert.equal(await page.locator(".pending").count(),0);
-  const questions=await page.locator("#faq details").evaluateAll(items=>items.map(item=>({
-    name:item.querySelector("summary").textContent,
-    text:item.querySelector("p").textContent
+  await checkSchema(page,"#faq",9);
+  assert.equal(await page.locator("figure .tip-toggle").count(),7);
+  assert.ok(await page.locator("figure img, .pick img, .browser-list img").evaluateAll(images=>images.every(img=>{
+    const id=img.closest("a").getAttribute("aria-describedby");
+    const tip=document.getElementById(id);
+    return tip?.getAttribute("role")==="tooltip" && tip.textContent.trim();
   })));
-  const graph=JSON.parse(await page.locator('script[type="application/ld+json"]').textContent())["@graph"];
-  const faq=graph.find(item=>item["@type"]==="FAQPage");
-  assert.deepEqual(questions,faq.mainEntity.map(q=>({name:q.name,text:q.acceptedAnswer.text})));
+  const preview=page.locator(".preview > a"),toggle=page.locator(".preview .tip-toggle");
+  const hint=page.locator("#"+await preview.getAttribute("aria-describedby"));
+  await preview.hover();
+  await hint.waitFor({state:"visible"});
+  await page.keyboard.press("Escape");
+  assert.ok(await hint.isHidden());
+  await toggle.press("Enter");
+  assert.ok(await hint.isVisible());
+  assert.equal(await toggle.getAttribute("aria-expanded"),"true");
+  await page.keyboard.press("Escape");
+  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(await hint.isVisible());
+  await page.keyboard.press("Escape");
   assert.equal(await page.locator("h1").count(),1);
   assert.equal(await page.locator('link[rel=canonical]').getAttribute("href"),"https://gpt2claude.com/");
   assert.notEqual(await page.title(),viewerTitle);
@@ -349,6 +403,7 @@ async function run(browser){
     await page.locator('.hero a[href="#start"]').click();
     await atStep("start",width);
     await page.locator('.pick a[href="#install-firefox"]').click();
+    await page.locator('#install-firefox[aria-selected="true"]').waitFor();
     assert.equal(await selected(),"install-firefox");
     for(const step of steps.slice(1)){
       await atStep(step,width);

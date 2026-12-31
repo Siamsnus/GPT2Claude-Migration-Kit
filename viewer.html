@@ -7,7 +7,7 @@
 <meta name="description" content="Open your ChatGPT export and search messages by keyword. Compare replies, review memories and read conversations offline without uploading your files.">
 <link rel="canonical" href="https://gpt2claude.com/viewer">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="GPT2Claude Migration Kit">
+<meta property="og:site_name" content="GPT2Claude">
 <meta property="og:url" content="https://gpt2claude.com/viewer">
 <meta property="og:title" content="ChatGPT Export Viewer | Search Your Chat History Offline">
 <meta property="og:description" content="Open your ChatGPT export and search messages by keyword. Compare replies, review memories and read conversations offline without uploading your files.">
@@ -22,13 +22,148 @@
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "ChatGPT Export Viewer",
-  "url": "https://gpt2claude.com/viewer",
-  "applicationCategory": "UtilitiesApplication",
-  "operatingSystem": "Any",
-  "description": "Open ChatGPT conversation JSON files, search messages and compare replies offline in your browser.",
-  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "name": "ChatGPT Export Viewer",
+      "url": "https://gpt2claude.com/viewer",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Any",
+      "description": "Open ChatGPT conversation JSON files, search messages and compare replies offline in your browser.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "@id": "https://gpt2claude.com/viewer#app-software",
+      "author": {
+        "@id": "https://www.siamsnus.com/#organization"
+      },
+      "publisher": {
+        "@id": "https://www.siamsnus.com/#organization"
+      },
+      "mainEntityOfPage": {
+        "@id": "https://gpt2claude.com/viewer"
+      },
+      "browserRequirements": "A modern browser with JavaScript enabled and local file access."
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://gpt2claude.com/viewer#viewer-faq",
+      "url": "https://gpt2claude.com/viewer#viewer-faq",
+      "name": "ChatGPT export viewer FAQ",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://gpt2claude.com/viewer"
+      },
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can I read my ChatGPT history offline?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Choose Save for offline use while you’re online. Open the saved HTML file in a browser, then choose your export. The viewer reads files locally. Links to websites and online attachments still need a connection."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What happens if two files contain the same chat?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The viewer matches conversation IDs. It prefers a readable, complete copy, then the more recent version. Two chats with the same title can have different IDs. Your originals stay unchanged."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why can’t I find a conversation?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Check for another numbered JSON file. Clear the search box and choose All models to browse titles. To search message text, enter at least two characters. If you see 100 hits, use a more specific phrase."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What does “Invalid JSON” mean?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The viewer couldn’t parse the file. Try extracting a fresh copy from the original ZIP. Open one part at a time to isolate a damaged file. Renaming a ZIP or HTML file to .json won’t convert it."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which files contain memories and instructions?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Choose chatgpt_memories.md for saved memories or chatgpt_instructions.json for custom instructions from the migration kit. To review memory changes recorded in an official ChatGPT export, use the Persona Editor and memory guide."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I use a Claude export or import these chats into Claude?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "This viewer supports ChatGPT exports only. To pick up a conversation in Claude, review the messages here and share the decisions and open questions you need. Your original chats stay in the archive."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://gpt2claude.com/viewer",
+      "name": "ChatGPT Export Viewer | Search Your Chat History Offline",
+      "url": "https://gpt2claude.com/viewer",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://gpt2claude.com/#website"
+      },
+      "mainEntity": {
+        "@id": "https://gpt2claude.com/viewer#app-software"
+      },
+      "hasPart": {
+        "@id": "https://gpt2claude.com/viewer#viewer-faq"
+      },
+      "breadcrumb": {
+        "@id": "https://gpt2claude.com/viewer#breadcrumbs"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://gpt2claude.com/#website",
+      "name": "GPT2Claude",
+      "url": "https://gpt2claude.com/",
+      "publisher": {
+        "@id": "https://www.siamsnus.com/#organization"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://www.siamsnus.com/#organization",
+      "name": "Siamsnus",
+      "url": "https://www.siamsnus.com/"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://gpt2claude.com/viewer#breadcrumbs",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "GPT2Claude",
+          "item": {
+            "@id": "https://gpt2claude.com/"
+          }
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Export Viewer",
+          "item": {
+            "@id": "https://gpt2claude.com/viewer"
+          }
+        }
+      ]
+    }
+  ]
 }
 </script>
 <style>
@@ -347,6 +482,10 @@
     .fold { margin-left: 0; }
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;color:var(--text-dim);font:600 12px/1.55 var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.crumbs a{color:var(--accent);text-underline-offset:3px}
+.crumbs [aria-hidden]{color:var(--text-dim)}
 </style>
 </head>
 <body>
@@ -356,9 +495,9 @@
   <main class="drop-zone" id="drop-zone" aria-labelledby="viewer-title">
     <div class="viewer-opening" id="open-files">
       <header>
-        <p class="guide-label">Free offline tool</p>
+        <div class="crumbs" role="navigation" aria-label="Breadcrumb"><a href="https://gpt2claude.com/">GPT2Claude</a><span aria-hidden="true">/</span><span aria-current="page">Export Viewer</span></div>
         <h1 id="viewer-title">ChatGPT export <em>viewer</em></h1>
-        <p>Find a message in your chat history, compare alternate replies or review your saved memories. Your files stay on this device.</p>
+        <p>Search your chats offline for free, compare alternate replies or review saved memories. Your files stay on this device.</p>
         <nav aria-label="Viewer help">
           <a href="#open-json">How to open JSON files</a>
           <a href="#viewer-faq">Viewer FAQ</a>
