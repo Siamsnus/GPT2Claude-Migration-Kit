@@ -365,7 +365,7 @@
         </nav>
       </header>
     <div class="drop-zone-inner">
-      <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Export viewer v3.0.4</div></div>
+      <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Export viewer v3.0.5</div></div>
       <div class="dz-body">
         <p>Drop your files here or choose them below. If you have a ZIP, extract it first.</p>
         <div class="dz-tiles">
@@ -505,7 +505,7 @@
       <a href="viewer.html" download style="color:var(--accent)">Save viewer</a>
       <button id="clear-view" style="font:inherit;color:inherit;background:none;border:0;cursor:pointer">Start over</button>
     </div>
-    <div class="viewer-footer" id="viewer-footer">Viewer v3.0.4</div>
+    <div class="viewer-footer" id="viewer-footer">Viewer v3.0.5</div>
   </div>
 
   <!-- MAIN CONTENT (hidden until file loaded) -->
@@ -857,7 +857,7 @@ function processConversations(content) {
 
   // Update version footer
   if (data.tool) {
-    document.getElementById("viewer-footer").textContent = "Viewer v3.0.4 · Export: " + data.tool;
+    document.getElementById("viewer-footer").textContent = "Viewer v3.0.5 · Export: " + data.tool;
   }
 
   renderConversationList();
@@ -875,7 +875,7 @@ function showMissingBanner() {
   if (!missingIds.size) { banner.style.display = "none"; return; }
   var text = document.createElement("span");
   text.textContent = "Incomplete export: " + missingIds.size.toLocaleString() + " selected chat" + (missingIds.size === 1 ? " is" : "s are") +
-    " not in the loaded files. Export again and load the new file here to fill the gap. ";
+    " missing or unverified. Continue the export or try again, then load the new file here. ";
   var toggle = document.createElement("a");
   toggle.href = "#"; toggle.textContent = "Show the missing IDs";
   var list = document.createElement("pre");

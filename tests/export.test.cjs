@@ -467,6 +467,80 @@ for (const [name,code] of both) {
     }
   });
 
+  // From the 3.0.4 review: repeated pauses.
+  test(name+" saves the latest checked data on a second pause before crediting it",async ()=>{
+    let phase=1;
+    const aged=id=>({...chat(id),create_time:id===pad(1)?1750000000:1700000000}); // chats 2 and 3 need their own check
+    const {api,downloads,history}=fixture(code,(p,q,o)=>{
+      if (p.endsWith("/batch")) return idsOf(o).map(aged);
+      if (phase===2&&p.endsWith("/"+pad(2))) {
+        const full=aged(pad(2));
+        full.current_node="followup";
+        full.mapping.answer.children=["followup"];
+        full.mapping.followup={parent:"answer",children:[],message:{author:{role:"user"},content:{content_type:"text",parts:["Verified extra message"]}}};
+        return full;
+      }
+      if (phase===3&&p.endsWith("/"+pad(3))) return aged(pad(3));
+      return new Response("",{status:429,headers:{"Retry-After":"2"}});
+    });
+    const credited=()=>history.flatMap(h=>h.revisions).map(r=>JSON.parse(r.key)[1]);
+    const first=await api.downloadConversations(many(3),{});
+    assert.deepEqual([first.stop.included,first.stop.unverified,downloads.length],[1,2,1]);
+    await first.confirmSaved();
+    phase=2;
+    const second=await first.resume(new AbortController().signal);
+    assert.deepEqual([second.stop.included,second.stop.unverified],[2,1]);
+    assert.equal(downloads.length,2,"a chat was checked but no updated file was saved");
+    const saved=await fileOf(downloads.at(-1));
+    assert.match(JSON.stringify(saved),/Verified extra message/);
+    await second.confirmSaved();
+    assert.deepEqual(credited(),saved.conversations.filter(c=>!c.error&&!c.unverified).map(c=>c.id)); // history never runs ahead of the file
+    phase=3;
+    const last=await second.resume(new AbortController().signal);
+    assert.equal(last.incomplete,false);
+    await last.confirmSaved();
+    const whole=await fileOf(downloads.at(-1));
+    assert.equal(whole.conversations.length,3);
+    assert.ok(whole.conversations.every(c=>!c.unverified&&!c.error));
+    assert.match(JSON.stringify(whole),/Verified extra message/);
+    assert.deepEqual(credited(),many(3).map(c=>c.id));         // each chat credited once
+  });
+
+  test(name+" keeps unchecked copies when a retry pauses before another batch arrives",async ()=>{
+    let pass=1;
+    const {api,downloads}=fixture(code,(p,q,o)=>{
+      if (pass===1&&p.endsWith("/batch")) return idsOf(o).map((id,i)=>({...chat(id),create_time:i===0?1750000000:1700000000}));
+      return new Response("",{status:429,headers:{"Retry-After":"2"}});
+    });
+    const first=await api.downloadConversations(many(3),{});
+    assert.equal(first.stop.unverified,2);
+    const original=await fileOf(downloads[0]);
+    assert.equal(original.conversations.length,3);
+    pass=2;
+    const second=await first.resume(new AbortController().signal);
+    assert.equal(downloads.length,1);                          // nothing changed, so the same file is not saved twice
+    second.downloadAgain();
+    const retry=await fileOf(downloads.at(-1));
+    assert.deepEqual(retry.conversations.map(c=>c.id),original.conversations.map(c=>c.id));
+    assert.equal(retry.conversations.filter(c=>c.unverified&&c.messages.length).length,2);
+  });
+
+  test(name+" offers recovery when the stop comes during the very first check",async ()=>{
+    const controller=new AbortController();
+    const {api,downloads,history}=fixture(code,(p,q,o)=>{
+      if (p.endsWith("/batch")) return idsOf(o).map(id=>({...chat(id),create_time:1700000000}));
+      controller.abort();
+      return new Response("",{status:500});
+    });
+    const result=await api.downloadConversations(many(3),{},null,{signal:controller.signal});
+    assert.deepEqual([result.stop.reason,result.stop.included,result.stop.unverified],["cancelled",0,3]);
+    assert.equal(typeof result.resume,"function");
+    assert.equal(downloads.length,1);
+    assert.equal((await fileOf(downloads[0])).conversations.filter(c=>c.unverified&&c.messages.length).length,3);
+    assert.equal(await result.confirmSaved(),false);           // nothing checked yet, so nothing to credit
+    assert.equal(history.length,0);
+  });
+
   test(name+" waits exactly as long as the server asks, in seconds or as a date",async ()=>{
     const run=async header=>{
       let refused=0;

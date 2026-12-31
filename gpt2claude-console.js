@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit v3.0.4, console version. https://gpt2claude.com
+// GPT2Claude Migration Kit v3.0.5, console version. https://gpt2claude.com
 // Paste into the browser console on chatgpt.com while logged in. Same code as the Firefox extension.
 // Runs in this tab. Files can also come from provider download URLs. MIT License.
 (function() {
@@ -50,7 +50,7 @@
     } };
   })();
 
-// GPT2Claude Migration Kit — Export Engine v3.0.4
+// GPT2Claude Migration Kit — Export Engine v3.0.5
 // Core export logic — all API interaction happens here
 // Fixes: current_node traversal, batch ID matching, shared pagination,
 //        rich content handling, confirmed revisions, truncation recovery
@@ -60,7 +60,7 @@
 var G2C = (function() {
   "use strict";
 
-  var VERSION = "3.0.4";
+  var VERSION = "3.0.5";
   var BUILD = "";
   var _curMapping = null, _curPath = null, _inBranch = 0; // mapping of the chat being processed, for fragment checks
   var BATCH_SIZE = 10;
@@ -1271,9 +1271,10 @@ var G2C = (function() {
     var checked = 0, recovered = 0;
     var batchEnabled = true, batchStreak = 0, goneStreak = 0, batchCalls = 0, batchFailures = 0;
     var trouble = 0, stops = 0, running = true;
-    var credited = 0, creditedSuccess = 0, warnedFailed = 0, lastFileCount = -1;
+    var credited = 0, creditedSuccess = 0, warnedFailed = 0, lastFileCursor = -1;
     var owner = identity;         // the account this export belongs to
-    var provisional = [];         // readable copies the export stopped before checking
+    // Queue entries remain stable across retries. Keep readable copies until resolved.
+    var unchecked = new Map(), copiesChanged = false;
     var retryAt = 0, onWait = typeof opts.onWait === "function" ? opts.onWait : null;
     event("download_start", { selected: conversations.length, to_fetch: total, batch_size: BATCH_SIZE });
 
@@ -1353,7 +1354,10 @@ var G2C = (function() {
       }
       if (problem) {
         if (!counted) trouble = 0;
-        var entry = conv || { id: meta.id, title: meta.title || "Untitled", message_count: 0, messages: [] };
+        var earlier = unchecked.get(meta);
+        var entry = earlier && (!conv || earlier.message_count >= conv.message_count)
+          ? Object.assign({}, earlier)
+          : conv || { id: meta.id, title: meta.title || "Untitled", message_count: 0, messages: [] };
         entry.error = problem;
         records.push(entry);
         failed.push({ id: entry.id, title: entry.title, reason: problem });
@@ -1437,15 +1441,17 @@ var G2C = (function() {
           var copy = parse(detail, batch[k]);
           copy.unverified = true;
           copy.error = "Not checked: the export stopped before this chat was verified. It will be downloaded again.";
-          provisional.push(copy);
+          var prior = unchecked.get(batch[k]);
+          if (prior && (prior.message_count > copy.message_count || JSON.stringify(prior) === JSON.stringify(copy))) continue;
+          unchecked.set(batch[k], copy);
+          copiesChanged = true;
         } catch (_) { /* nothing readable to keep */ }
       }
-      if (provisional.length) event("kept_unchecked", { chats: provisional.length });
     }
 
     async function run() {
       var stop = null;
-      provisional = [];
+      copiesChanged = false;
       retryAt = 0;
       try {
         while (cursor < queue.length) {
@@ -1453,7 +1459,7 @@ var G2C = (function() {
           if (queue[cursor]._shared) {
             var sharedAsked = await collect(queue[cursor], null);
             cursor++;
-            if (sharedAsked) await pause(500, signal);
+            if (sharedAsked && cursor < queue.length) await pause(500, signal);
             continue;
           }
           var batch = [];
@@ -1464,7 +1470,7 @@ var G2C = (function() {
             try { asked = await collect(batch[r], byId.get(batch[r].id)); }
             catch (error) { salvage(batch, r, byId); throw error; }
             cursor++;
-            if (asked) {
+            if (asked && cursor < queue.length) {
               try { await pause(500, signal); }
               catch (error) { salvage(batch, r + 1, byId); throw error; }
             }
@@ -1485,6 +1491,18 @@ var G2C = (function() {
     function finish(stop) {
       running = false;
       var missing = queue.slice(cursor);
+      // Only emit copies that are still pending, once each and in queue order.
+      var provisional = [];
+      if (unchecked.size) {
+        var retained = new Map();
+        missing.forEach(function(meta) {
+          if (!unchecked.has(meta)) return;
+          retained.set(meta, unchecked.get(meta));
+          provisional.push(unchecked.get(meta));
+        });
+        unchecked = retained;
+      }
+      if (provisional.length) event("kept_unchecked", { chats: provisional.length });
       var branches = { conversations_with_branches: 0, branches: 0, branch_messages: 0, included: options.includeBranches };
       records.forEach(function(item) {
         if (!item.branch_count) return;
@@ -1501,6 +1519,7 @@ var G2C = (function() {
         export_date: exportDate, tool: "GPT2Claude Migration Kit v" + VERSION,
         format_version: 8, complete: !stop
       };
+      var held = records.length + (stop ? provisional.length : 0);
       if (stop) {
         stops++;
         file.incomplete = {
@@ -1510,17 +1529,16 @@ var G2C = (function() {
           note: "This export stopped early. The chats listed in missing_ids still have to be downloaded." +
             (provisional.length ? " " + provisional.length + " of them are in this file as unchecked copies, marked \"unverified\"." : "")
         };
-        notes = notes.concat(["INCOMPLETE EXPORT: " + records.length + " of " + total + " selected chats are in this file. " +
-          missing.length + " still have to be downloaded" +
-          (provisional.length ? ", " + provisional.length + " of which are included as unchecked copies" : "") + ". " + STOP_TEXT[stop] + "."]);
-        log(STOP_TEXT[stop] + ". " + records.length + " of " + total + " chats are kept.", "error");
+        notes = notes.concat(["INCOMPLETE EXPORT: " + held + " of " + total + " selected chats are in this file" +
+          (provisional.length ? " (including " + provisional.length + (provisional.length === 1 ? " unchecked copy)" : " unchecked copies)") : "") + ". " +
+          "The next attempt will check " + missing.length + " again. " + STOP_TEXT[stop] + "."]);
+        log(STOP_TEXT[stop] + ". " + held + " of " + total + " chats are kept.", "error");
       }
       file.options = { include_branches: options.includeBranches, include_thinking: options.includeThinking };
       file.warnings = notes;
       file.total_conversations = total;
       file.branch_summary = branches;
       file.conversations = stop ? records.concat(provisional) : records.slice();
-      var held = records.length + (stop ? provisional.length : 0);
       diag.download = { requested: total, success: success, errors: failed.length,
         skipped_incremental: conversations.length - total, truncation_candidates: checked, truncation_recovered: recovered,
         missing: missing.length, stops: stops, batch_requests: batchCalls, batch_failures: batchFailures,
@@ -1535,10 +1553,10 @@ var G2C = (function() {
       }
       event(stop ? "stopped" : "finished", { reason: stop || "complete", done: records.length, total: total, ok: success,
         failed: failed.length, missing: missing.length, unchecked: stop ? provisional.length : 0 });
-      // A second stop with nothing new collected would only save the same file again.
-      if (worthSaving && !(stop && held === lastFileCount)) {
+      // A verified replacement can contain new messages without changing the file's chat count.
+      if (worthSaving && (!stop || cursor !== lastFileCursor || copiesChanged)) {
         downloadAgain();
-        lastFileCount = held;
+        lastFileCursor = cursor;
         event("file_requested", { complete: !stop, chats: held, kb: Math.round(bytes / 1024) });
       }
 
@@ -2232,7 +2250,7 @@ var G2C = (function() {
   };
 })();
 
-// GPT2Claude Migration Kit — Panel UI Controller v3.0.4
+// GPT2Claude Migration Kit — Panel UI Controller v3.0.5
 // Fixes: wired settings, error display, notifications, model filter
 // v2.8: branch toggle, visible warnings, Library and generated-image export
 
@@ -2845,7 +2863,7 @@ var G2C = (function() {
 
   function afterDownload(result) {
     // Stopped before a single chat was collected: nothing to keep, nothing to show.
-    if (result.incomplete && result.stop.included === 0 && result.stop.reason === "cancelled") {
+    if (result.incomplete && !result.stop.included && !result.stop.unverified && result.stop.reason === "cancelled") {
       showArea("filter");
       addLog("Cancelled before any chat was downloaded. Export history is unchanged.", "error");
       var summary = document.getElementById("g2c-filter-summary");
@@ -2859,7 +2877,7 @@ var G2C = (function() {
           type: "notify",
           title: result.incomplete ? "Export paused" : "Check your download",
           message: result.incomplete
-            ? result.stop.included + " of " + result.stop.selected + " chats kept. " + result.stop.missing + " left."
+            ? (result.stop.included + (result.stop.unverified || 0)) + " of " + result.stop.selected + " chats kept. " + result.stop.missing + " still need checking."
             : chatCount(result.success) + " prepared (" + result.size + ")" + (result.errors > 0 ? " — " + result.errors + " errors" : "")
         });
       } catch (e) {}
@@ -2921,16 +2939,14 @@ var G2C = (function() {
         '<div class="g2c-complete-icon"' + (paused ? ' style="color:#ffb224"' : '') + '>' + ico(paused || result.errors > 0 || hasWarn ? 'warn' : 'check', 34) + '</div>' +
         '<div class="g2c-complete-title">' + (paused ? 'Export paused' : result.errors > 0 ? 'Check incomplete chats' : hasWarn ? 'Review export warnings' : 'Check your download') + '</div>' +
         (paused
-          ? '<div class="g2c-complete-sub">' + stop.included + ' of ' + stop.selected + ' chats kept · ' + stop.missing + ' still to download</div>' +
-            (stop.unverified ? '<div style="font-size:12px;margin-top:6px;color:#a39f94">' + stop.unverified + ' more ' + (stop.unverified === 1 ? 'chat is' : 'chats are') +
+          ? '<div class="g2c-complete-sub">' + (stop.included + (stop.unverified || 0)) + ' of ' + stop.selected + ' chats kept · ' + stop.missing + ' still to check</div>' +
+            (stop.unverified ? '<div style="font-size:12px;margin-top:6px;color:#a39f94">' + stop.unverified + ' ' + (stop.unverified === 1 ? 'chat is' : 'chats are') +
               ' in the file as unchecked ' + (stop.unverified === 1 ? 'copy' : 'copies') + ' and will be downloaded again.</div>' : '') +
             (stop.retryAt && stop.retryAt > Date.now() + 60000 ? '<div style="font-size:12px;margin-top:6px;color:#ffb224">ChatGPT asked to wait until ' + esc(clockTime(stop.retryAt)) + ' before trying again.</div>' : '') +
             '<div style="font-size:12px;margin-top:6px;color:#ffb224">' + esc(stop.text) + '. ' +
-              (stop.included > 0
-                ? 'What was downloaded is saved as <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '), marked as incomplete.'
-                : stop.unverified > 0
-                  ? 'The unchecked copies are saved as <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '), marked as incomplete.'
-                  : 'No chat was downloaded yet, so no file was saved.') + '</div>'
+              (stop.included || stop.unverified
+                ? 'Check Downloads for <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '). If it is missing, choose Download again.'
+                : 'No chat was downloaded yet, so no file was saved.') + '</div>'
           : '<div class="g2c-complete-sub">' + chatCount(result.success) + ' · ' + esc(result.size) + ' · ' + esc(result.elapsed) + '</div>') +
         (notice ? '<div style="font-size:12px;margin-top:6px;color:#ff7a6b">' + esc(notice) + '</div>' : '') +
         branchHtml +
@@ -3262,5 +3278,5 @@ var G2C = (function() {
 })();
 
   browser.runtime._open();
-  return "GPT2Claude Migration Kit v3.0.4: panel opened.";
+  return "GPT2Claude Migration Kit v3.0.5: panel opened.";
 })();

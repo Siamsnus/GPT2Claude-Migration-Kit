@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit — Panel UI Controller v3.0.4
+// GPT2Claude Migration Kit — Panel UI Controller v3.0.5
 // Fixes: wired settings, error display, notifications, model filter
 // v2.8: branch toggle, visible warnings, Library and generated-image export
 
@@ -611,7 +611,7 @@
 
   function afterDownload(result) {
     // Stopped before a single chat was collected: nothing to keep, nothing to show.
-    if (result.incomplete && result.stop.included === 0 && result.stop.reason === "cancelled") {
+    if (result.incomplete && !result.stop.included && !result.stop.unverified && result.stop.reason === "cancelled") {
       showArea("filter");
       addLog("Cancelled before any chat was downloaded. Export history is unchanged.", "error");
       var summary = document.getElementById("g2c-filter-summary");
@@ -625,7 +625,7 @@
           type: "notify",
           title: result.incomplete ? "Export paused" : "Check your download",
           message: result.incomplete
-            ? result.stop.included + " of " + result.stop.selected + " chats kept. " + result.stop.missing + " left."
+            ? (result.stop.included + (result.stop.unverified || 0)) + " of " + result.stop.selected + " chats kept. " + result.stop.missing + " still need checking."
             : chatCount(result.success) + " prepared (" + result.size + ")" + (result.errors > 0 ? " — " + result.errors + " errors" : "")
         });
       } catch (e) {}
@@ -687,16 +687,14 @@
         '<div class="g2c-complete-icon"' + (paused ? ' style="color:#ffb224"' : '') + '>' + ico(paused || result.errors > 0 || hasWarn ? 'warn' : 'check', 34) + '</div>' +
         '<div class="g2c-complete-title">' + (paused ? 'Export paused' : result.errors > 0 ? 'Check incomplete chats' : hasWarn ? 'Review export warnings' : 'Check your download') + '</div>' +
         (paused
-          ? '<div class="g2c-complete-sub">' + stop.included + ' of ' + stop.selected + ' chats kept · ' + stop.missing + ' still to download</div>' +
-            (stop.unverified ? '<div style="font-size:12px;margin-top:6px;color:#a39f94">' + stop.unverified + ' more ' + (stop.unverified === 1 ? 'chat is' : 'chats are') +
+          ? '<div class="g2c-complete-sub">' + (stop.included + (stop.unverified || 0)) + ' of ' + stop.selected + ' chats kept · ' + stop.missing + ' still to check</div>' +
+            (stop.unverified ? '<div style="font-size:12px;margin-top:6px;color:#a39f94">' + stop.unverified + ' ' + (stop.unverified === 1 ? 'chat is' : 'chats are') +
               ' in the file as unchecked ' + (stop.unverified === 1 ? 'copy' : 'copies') + ' and will be downloaded again.</div>' : '') +
             (stop.retryAt && stop.retryAt > Date.now() + 60000 ? '<div style="font-size:12px;margin-top:6px;color:#ffb224">ChatGPT asked to wait until ' + esc(clockTime(stop.retryAt)) + ' before trying again.</div>' : '') +
             '<div style="font-size:12px;margin-top:6px;color:#ffb224">' + esc(stop.text) + '. ' +
-              (stop.included > 0
-                ? 'What was downloaded is saved as <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '), marked as incomplete.'
-                : stop.unverified > 0
-                  ? 'The unchecked copies are saved as <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '), marked as incomplete.'
-                  : 'No chat was downloaded yet, so no file was saved.') + '</div>'
+              (stop.included || stop.unverified
+                ? 'Check Downloads for <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '). If it is missing, choose Download again.'
+                : 'No chat was downloaded yet, so no file was saved.') + '</div>'
           : '<div class="g2c-complete-sub">' + chatCount(result.success) + ' · ' + esc(result.size) + ' · ' + esc(result.elapsed) + '</div>') +
         (notice ? '<div style="font-size:12px;margin-top:6px;color:#ff7a6b">' + esc(notice) + '</div>' : '') +
         branchHtml +

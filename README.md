@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.4-ffb224?style=flat-square&labelColor=131313" alt="Version 3.0.4"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.5-ffb224?style=flat-square&labelColor=131313" alt="Version 3.0.5"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffb224?style=flat-square&labelColor=131313" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/Firefox-extension-ffb224?style=flat-square&labelColor=131313" alt="Firefox extension">
   <img src="https://img.shields.io/badge/Chrome%20%C2%B7%20Edge%20%C2%B7%20Brave-console%20script-ffb224?style=flat-square&labelColor=131313" alt="Console script for Chrome, Edge and Brave">
@@ -24,7 +24,7 @@ Save ChatGPT chats, memories and instructions to your device. Browse them offlin
 
 **[New here? Start with one preference.](https://gpt2claude.com/#start)** Follow the six illustrated steps to save your memories, find the downloaded file and check what Claude kept. Firefox has a signed extension if you prefer to avoid running code yourself.
 
-**[Download Firefox 3.0.4](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.4/gpt2claude-migration-kit-3.0.4.xpi)** · [Release notes and checksums](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.4) · [Open the viewer](https://siamsnus.github.io/GPT2Claude-Migration-Kit/viewer)
+**[Download Firefox 3.0.5](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.5/gpt2claude-migration-kit-3.0.5.xpi)** · [Release notes and checksums](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.5) · [Open the viewer](https://siamsnus.github.io/GPT2Claude-Migration-Kit/viewer)
 
 <table>
   <tr>
