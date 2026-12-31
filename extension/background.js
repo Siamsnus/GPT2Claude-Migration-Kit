@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit — Background Script v3.0.2
+// GPT2Claude Migration Kit — Background Script v3.0.5
 // Manages export history, persistent incremental IDs, settings, and notifications
 
 browser.runtime.onMessage.addListener(function(message, sender, sendResponse) {

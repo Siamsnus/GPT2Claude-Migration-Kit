@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit — Panel UI Controller v3.0.2
+// GPT2Claude Migration Kit — Panel UI Controller v3.0.5
 // Fixes: wired settings, error display, notifications, model filter
 // v2.8: branch toggle, visible warnings, Library and generated-image export
 
@@ -295,7 +295,7 @@
         var h = history[i];
         var d = new Date(h.date);
         var dateStr = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-        var isInc = h.type === "Incremental";
+        var isInc = h.type === "Incremental" || h.type === "Incomplete";
         var errText = h.errors > 0 ? " · " + h.errors + " errors" : "";
         html += '<div class="g2c-history-item"><div>' +
           '<div class="g2c-history-date">' + dateStr + '</div>' +
@@ -536,52 +536,16 @@
 
     if (currentDownload) return;
     currentDownload = new AbortController();
-    showArea("download");
-    setHTML(document.getElementById("g2c-download-area"), '<div style="text-align:center;padding:16px 0 8px">' +
-        '<span style="font-size:28px;font-weight:700;color:#6fe08a" id="g2c-dl-done">0</span>' +
-        '<span style="font-size:14px;color:#a39f94" id="g2c-dl-total"> / ' + toDownload.length + '</span>' +
-        '<div class="g2c-dl-title" id="g2c-dl-title">Starting download…</div>' +
-      '</div>' +
-      '<div style="margin:10px 0"><div class="g2c-progress-bar"><div class="g2c-progress-fill" id="g2c-dl-fill"></div></div>' +
-      '<div class="g2c-progress-pct" id="g2c-dl-pct">0%</div></div>' +
-      '<div class="g2c-dl-remaining" id="g2c-dl-remaining"></div>' +
-      '<button class="g2c-btn-danger" id="g2c-stop">Cancel export</button>');
-    document.getElementById("g2c-stop").addEventListener("click", function() {
-      if (currentDownload) currentDownload.abort();
-    });
-
+    showProgress(toDownload.length);
     try {
-      var result = await G2C.downloadConversations(toDownload, skipIds, function(done, total, title, startTime) {
-        var pct = Math.round(done / total * 100);
-        var el = function(id) { return document.getElementById(id); };
-        if (el("g2c-dl-done")) el("g2c-dl-done").textContent = done;
-        if (el("g2c-dl-total")) el("g2c-dl-total").textContent = " / " + total;
-        if (el("g2c-dl-title")) el("g2c-dl-title").textContent = title;
-        if (el("g2c-dl-fill")) el("g2c-dl-fill").style.width = pct + "%";
-        if (el("g2c-dl-pct")) el("g2c-dl-pct").textContent = pct + "%";
-        if (el("g2c-dl-remaining") && done > 0) {
-          var secPerItem = (Date.now() - startTime) / 1000 / done;
-          var remaining = Math.round(secPerItem * (total - done));
-          el("g2c-dl-remaining").textContent = remaining < 60 ? "~" + remaining + "s remaining" : "~" + Math.round(remaining / 60) + "m remaining";
-        }
-      }, { signal: currentDownload.signal, includeBranches: settings.includeBranches !== false, includeThinking: settings.includeThinking !== false });
-
-      showComplete(result);
-
-      // Send notification if enabled (fix #6)
-      if (settings.notifyComplete) {
-        try {
-          browser.runtime.sendMessage({
-            type: "notify",
-            title: "Check your download",
-            message: chatCount(result.success) + " prepared (" + result.size + ")" +
-              (result.errors > 0 ? " — " + result.errors + " errors" : "")
-          });
-        } catch (e) {}
-      }
+      var result = await G2C.downloadConversations(toDownload, skipIds, onDownloadProgress,
+        { signal: currentDownload.signal, includeBranches: settings.includeBranches !== false, includeThinking: settings.includeThinking !== false,
+          onWait: onDownloadWait });
+      afterDownload(result);
     } catch (e) {
+      // Nothing was collected (for example the sign-in failed before the first chat).
       showArea("filter");
-      var message = e.name === "AbortError" ? "Cancelled. Export history is unchanged." : "Download failed. " + e.message;
+      var message = "Download failed. " + e.message;
       addLog(message, "error");
       var summary = document.getElementById("g2c-filter-summary");
       if (summary) summary.textContent = message;
@@ -590,9 +554,113 @@
     }
   }
 
+  function showProgress(total, done) {
+    showArea("download");
+    setHTML(document.getElementById("g2c-download-area"), '<div style="text-align:center;padding:16px 0 8px">' +
+        '<span style="font-size:28px;font-weight:700;color:#6fe08a" id="g2c-dl-done">' + (done || 0) + '</span>' +
+        '<span style="font-size:14px;color:#a39f94" id="g2c-dl-total"> / ' + total + '</span>' +
+        '<div class="g2c-dl-title" id="g2c-dl-title">' + (done ? 'Continuing…' : 'Starting download…') + '</div>' +
+      '</div>' +
+      '<div style="margin:10px 0"><div class="g2c-progress-bar"><div class="g2c-progress-fill" id="g2c-dl-fill"></div></div>' +
+      '<div class="g2c-progress-pct" id="g2c-dl-pct">' + (total ? Math.round((done || 0) / total * 100) : 0) + '%</div></div>' +
+      '<div class="g2c-dl-remaining" id="g2c-dl-remaining"></div>' +
+      '<button class="g2c-btn-danger" id="g2c-stop">Stop and keep what is downloaded</button>');
+    var fill = document.getElementById("g2c-dl-fill");
+    if (fill && total) fill.style.width = Math.round((done || 0) / total * 100) + "%";
+    document.getElementById("g2c-stop").addEventListener("click", function() {
+      if (currentDownload) currentDownload.abort();
+    });
+    downloadMark = { at: Date.now(), done: done || 0 };
+  }
+
+  // Time left is measured from the last start or continue, so a pause does not distort it.
+  var downloadMark = { at: 0, done: 0 };
+  function onDownloadProgress(done, total, title) {
+    var pct = total ? Math.round(done / total * 100) : 0;
+    var el = function(id) { return document.getElementById(id); };
+    if (el("g2c-dl-done")) el("g2c-dl-done").textContent = done;
+    if (el("g2c-dl-total")) el("g2c-dl-total").textContent = " / " + total;
+    if (el("g2c-dl-title")) el("g2c-dl-title").textContent = title;
+    if (el("g2c-dl-fill")) el("g2c-dl-fill").style.width = pct + "%";
+    if (el("g2c-dl-pct")) el("g2c-dl-pct").textContent = pct + "%";
+    var since = done - downloadMark.done;
+    if (el("g2c-dl-remaining") && since > 0) {
+      var secPerItem = (Date.now() - downloadMark.at) / 1000 / since;
+      var remaining = Math.round(secPerItem * (total - done));
+      el("g2c-dl-remaining").textContent = remaining < 60 ? "~" + remaining + "s remaining" : "~" + Math.round(remaining / 60) + "m remaining";
+    }
+  }
+
+  function clockTime(ms) {
+    return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  // ChatGPT asked the export to wait. Say until when, so a long wait does not look like a hang.
+  function onDownloadWait(ms) {
+    var title = document.getElementById("g2c-dl-title"), left = document.getElementById("g2c-dl-remaining");
+    if (!title) return;
+    if (ms > 0) {
+      title.textContent = "ChatGPT asked the export to wait";
+      if (left) left.textContent = "Trying again at " + clockTime(Date.now() + ms) + ". Keep this tab open.";
+    } else {
+      title.textContent = "Continuing…";
+      if (left) left.textContent = "";
+      downloadMark = { at: Date.now(), done: Number((document.getElementById("g2c-dl-done") || {}).textContent) || 0 };
+    }
+  }
+
+  function afterDownload(result) {
+    // Stopped before a single chat was collected: nothing to keep, nothing to show.
+    if (result.incomplete && !result.stop.included && !result.stop.unverified && result.stop.reason === "cancelled") {
+      showArea("filter");
+      addLog("Cancelled before any chat was downloaded. Export history is unchanged.", "error");
+      var summary = document.getElementById("g2c-filter-summary");
+      if (summary) summary.textContent = "Cancelled. Nothing was downloaded.";
+      return;
+    }
+    showComplete(result);
+    if (settings.notifyComplete) {
+      try {
+        browser.runtime.sendMessage({
+          type: "notify",
+          title: result.incomplete ? "Export paused" : "Check your download",
+          message: result.incomplete
+            ? (result.stop.included + (result.stop.unverified || 0)) + " of " + result.stop.selected + " chats kept. " + result.stop.missing + " still need checking."
+            : chatCount(result.success) + " prepared (" + result.size + ")" + (result.errors > 0 ? " — " + result.errors + " errors" : "")
+        });
+      } catch (e) {}
+    }
+  }
+
+  // Carry on with a paused export in this tab. The chats already collected stay in memory.
+  async function continueDownload(result, allow) {
+    if (currentDownload || !result.resume) return;
+    currentDownload = new AbortController();
+    var again = false;
+    try {
+      // The engine checks the account before it shows progress or requests anything.
+      var pending = result.resume(currentDownload.signal, allow);
+      showProgress(result.stop.selected, result.stop.included);
+      afterDownload(await pending);
+    } catch (e) {
+      if (e.name === "AccountUnconfirmed" && !allow) {
+        again = confirm("The kit could not confirm that you are in the same ChatGPT account and workspace as when this export started.\n\n" +
+          "Continue only if you have not switched account or workspace. Otherwise press Cancel and switch back first.");
+        if (!again) showComplete(result, "Not continued. Switch back to the account and workspace this export started with, then continue.");
+      } else {
+        addLog("Could not continue. " + e.message, "error");
+        showComplete(result, e.name === "AccountChanged" ? e.message : "Could not continue: " + e.message);
+      }
+    } finally {
+      currentDownload = null;
+    }
+    if (again) return continueDownload(result, { sameAccountConfirmed: true });
+  }
+
   // ── Completion (fix #8: show errors and failed list) ──
-  function showComplete(result) {
+  function showComplete(result, notice) {
     showArea("complete");
+    var paused = !!result.incomplete, stop = result.stop || {};
     var area = document.getElementById("g2c-complete-area");
     var errorHtml = "";
     if (result.errors > 0) {
@@ -616,17 +684,31 @@
     }
     var hasWarn = result.warnings && result.warnings.length > 0;
     setHTML(area, '<div class="g2c-complete">' +
-        '<div class="g2c-complete-icon">' + ico(result.errors > 0 || hasWarn ? 'warn' : 'check', 34) + '</div>' +
-        '<div class="g2c-complete-title">' + (result.errors > 0 ? 'Check incomplete chats' : hasWarn ? 'Review export warnings' : 'Check your download') + '</div>' +
-        '<div class="g2c-complete-sub">' + chatCount(result.success) + ' · ' + esc(result.size) + ' · ' + esc(result.elapsed) + '</div>' +
+        '<div class="g2c-complete-icon"' + (paused ? ' style="color:#ffb224"' : '') + '>' + ico(paused || result.errors > 0 || hasWarn ? 'warn' : 'check', 34) + '</div>' +
+        '<div class="g2c-complete-title">' + (paused ? 'Export paused' : result.errors > 0 ? 'Check incomplete chats' : hasWarn ? 'Review export warnings' : 'Check your download') + '</div>' +
+        (paused
+          ? '<div class="g2c-complete-sub">' + (stop.included + (stop.unverified || 0)) + ' of ' + stop.selected + ' chats kept · ' + stop.missing + ' still to check</div>' +
+            (stop.unverified ? '<div style="font-size:12px;margin-top:6px;color:#a39f94">' + stop.unverified + ' ' + (stop.unverified === 1 ? 'chat is' : 'chats are') +
+              ' in the file as unchecked ' + (stop.unverified === 1 ? 'copy' : 'copies') + ' and will be downloaded again.</div>' : '') +
+            (stop.retryAt && stop.retryAt > Date.now() + 60000 ? '<div style="font-size:12px;margin-top:6px;color:#ffb224">ChatGPT asked to wait until ' + esc(clockTime(stop.retryAt)) + ' before trying again.</div>' : '') +
+            '<div style="font-size:12px;margin-top:6px;color:#ffb224">' + esc(stop.text) + '. ' +
+              (stop.included || stop.unverified
+                ? 'Check Downloads for <b>' + esc(result.filename) + '</b> (' + esc(result.size) + '). If it is missing, choose Download again.'
+                : 'No chat was downloaded yet, so no file was saved.') + '</div>'
+          : '<div class="g2c-complete-sub">' + chatCount(result.success) + ' · ' + esc(result.size) + ' · ' + esc(result.elapsed) + '</div>') +
+        (notice ? '<div style="font-size:12px;margin-top:6px;color:#ff7a6b">' + esc(notice) + '</div>' : '') +
         branchHtml +
         errorHtml +
         warningsHtml(result.warnings) +
       '</div>' +
       '<div style="padding:10px 0">' +
-        (result.success ? '<button class="g2c-export-btn accent" id="g2c-confirm-save">I saved the file</button>' +
-        '<div class="g2c-btn-sub" role="status" id="g2c-save-status">Confirm after checking Downloads to update history. Only readable, verified chats count.</div>' : '') +
-        '<button class="g2c-export-btn" id="g2c-redownload">Download again</button>' +
+        (paused && result.resume ? '<button class="g2c-export-btn accent" id="g2c-continue">Continue export (' + stop.missing + ' left)</button>' +
+        '<div class="g2c-btn-sub">Carries on in this tab and ends with one complete file. If ChatGPT is rate limiting, wait a few minutes first.</div>' : '') +
+        (result.success ? '<button class="g2c-export-btn' + (paused ? '' : ' accent') + '" id="g2c-confirm-save">' + (paused ? 'I saved the incomplete file' : 'I saved the file') + '</button>' +
+        '<div class="g2c-btn-sub" role="status" id="g2c-save-status">' + (paused
+          ? 'Confirm to skip these ' + result.success + ' chats next time. The missing chats stay selected. Keep this tab open if you want to continue here.'
+          : 'Confirm after checking Downloads to update history. Only readable, verified chats count.') + '</div>' : '') +
+        (!paused || stop.included + (stop.unverified || 0) > 0 ? '<button class="g2c-export-btn" id="g2c-redownload">Download again</button>' : '') +
         '<button class="g2c-export-btn" id="g2c-reselect">Return to selection</button>' +
       '</div>' +
       '<div class="g2c-whatsnext">' +
@@ -637,8 +719,13 @@
           '<span class="g2c-tag">RECOMMENDED</span><br>' +
           '<span style="color:#a39f94">Follow the <a href="https://gpt2claude.com/#import" target="_blank" rel="noopener noreferrer">import guide</a>.</span></div>' +
       '</div>');
-    area.querySelector("#g2c-redownload").addEventListener("click", result.downloadAgain);
+    var again = area.querySelector("#g2c-redownload");
+    if (again) again.addEventListener("click", result.downloadAgain);
+    var carryOn = area.querySelector("#g2c-continue");
+    if (carryOn) carryOn.addEventListener("click", function() { continueDownload(result); });
     area.querySelector("#g2c-reselect").addEventListener("click", function() {
+      if (paused && result.resume && !confirm("Leave the paused export?\n\nThe incomplete file stays in your Downloads, but you will not be able to continue this run here. " +
+          stop.missing + " chats are still missing.")) return;
       showArea("filter");
       area.replaceChildren();
     });

@@ -1,3 +1,29 @@
+# v3.0.5 Changelog (31 Dec 2026 UTC)
+
+A bug-fix release. An export that stops no longer loses what it has downloaded. Versions 3.0.3 and 3.0.4 were signed for testing and never published; their reviews found the problems fixed in the first seven points below.
+
+- A second pause saves an updated file whenever the export has moved on or an unchecked copy has changed. 3.0.4 compared chat counts only, so a chat whose check recovered extra messages could be credited to history while the saved file still held the shorter copy.
+- Unchecked copies are kept across pauses until the chat is checked. 3.0.4 dropped them when a retry paused again before the next batch arrived.
+- If a retry fails to fetch a chat, the earlier unchecked copy is kept in its error row, not replaced by an empty one.
+- Stopping during the very first completeness check now shows the paused screen with Continue export and Download again. 3.0.4 said nothing was downloaded although the incomplete file had been saved.
+- Continue export is tied to the account it started under. Before any chat is requested the sign-in is read again and compared. After a switch to another account nothing is requested, saved or credited, and the paused export stays intact until you switch back. If the account or workspace cannot be confirmed, the panel asks before continuing.
+- A readable chat is no longer dropped when the export stops during its completeness check. It is kept in the incomplete file as an unchecked copy (`"unverified": true`), stays on the missing list, gets no history credit and is downloaded again when the export continues. The same applies to the other chats of that batch already in memory.
+- Wait the full time ChatGPT asks for in `Retry-After`. 3.0.3 cut it to ten minutes. A request to wait more than an hour pauses the export and the panel shows the time to try again. While waiting, the panel says when it will retry.
+- A failed or ambiguous account lookup now clears the previous account's history scope instead of leaving it in place.
+- Keep downloaded chats when an export stops. Persistent rate limits, a lost connection, an expired sign-in or pressing Stop now pause the export and save what was collected as `chatgpt_conversations_INCOMPLETE.json`. The file says `"complete": false` and lists the IDs of the chats it does not contain. In 3.0.2 these cases ended with no file.
+- Continue a paused export in the same tab and end with one complete file. Or confirm the incomplete file and export again later: only the missing chats are fetched.
+- Without a `Retry-After`, wait 30, 60 and 120 seconds before pausing.
+- Update history only for chats in a file the user confirmed. A second confirmation after continuing covers only the new chats.
+- Retry a failed batch request up to three times. If it still fails, fetch that batch's chats one at a time and go back to batching. Batching is switched off for the run only when the endpoint is missing on two batches in a row or three batches in a row fail. In 3.0.2 one failed request disabled batching for the whole run.
+- Pause after five chats in a row fail with no data because of the server, the network or the sign-in, and hand those chats back for the next attempt, where 3.0.2 would have marked every remaining chat as an error.
+- Restore the ordered event log in the diagnostic report: list pages, batches, retries, waits, verification results, stops, continues and file saves, each with the time since the panel loaded. Events hold a fixed name, whole numbers, true/false and a few fixed words. Titles, IDs, addresses, tokens and message text cannot be recorded. The report is still previewed before saving.
+- Viewer: an incomplete file shows a notice with the number of missing chats and their IDs. Loading the file that holds them clears the notice.
+- Tests: late rate limit after 3,500 of 3,816 chats, blocked save, continue, late stop, next-run resume, one failed batch, missing batch endpoint, combined failures, `Retry-After` in seconds and as a date, lost connection and sign-in, account switch while paused, failed and ambiguous account lookups, a stop during verification, repeated pauses, and report privacy. Each runs against both the Firefox engine and the console script.
+
+Not in this release: saving progress to disk so that closing the tab or a browser crash loses nothing. That needs a decision on storing chats in browser storage.
+
+---
+
 # v3.0.2 Changelog (30 Dec 2026 UTC)
 
 - Read beyond short list pages, stop repeated pages and warn on mismatched totals. This includes the main, archived and shared lists.

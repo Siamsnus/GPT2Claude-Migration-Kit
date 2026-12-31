@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.2-ffb224?style=flat-square&labelColor=131313" alt="Version 3.0.2"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.5-ffb224?style=flat-square&labelColor=131313" alt="Version 3.0.5"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffb224?style=flat-square&labelColor=131313" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/Firefox-extension-ffb224?style=flat-square&labelColor=131313" alt="Firefox extension">
   <img src="https://img.shields.io/badge/Chrome%20%C2%B7%20Edge%20%C2%B7%20Brave-console%20script-ffb224?style=flat-square&labelColor=131313" alt="Console script for Chrome, Edge and Brave">
@@ -24,7 +24,7 @@ Save ChatGPT chats, memories and instructions to your device. Browse them offlin
 
 **[New here? Start with one preference.](https://gpt2claude.com/#start)** Follow the six illustrated steps to save your memories, find the downloaded file and check what Claude kept. Firefox has a signed extension if you prefer to avoid running code yourself.
 
-**[Download Firefox 3.0.2](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi)** · [Release notes and checksums](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2) · [Open the viewer](https://siamsnus.github.io/GPT2Claude-Migration-Kit/viewer)
+**[Download Firefox 3.0.5](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.5/gpt2claude-migration-kit-3.0.5.xpi)** · [Release notes and checksums](https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.5) · [Open the viewer](https://siamsnus.github.io/GPT2Claude-Migration-Kit/viewer)
 
 <table>
   <tr>
@@ -72,8 +72,8 @@ The [console bundle](gpt2claude-console.js) is generated from the extension sour
 ## Saving and retrying
 
 1. Scan conversations, choose the scope and check for warnings.
-2. Check that the file appears in Downloads. If the download was cancelled, choose **Download again**. You can also cancel while the file is being prepared.
-3. Select **I saved the file** to update local history. Unreadable or unverified records stay eligible for retry. After repeated rate limiting, wait before starting again.
+2. Check that the file appears in Downloads. If the download was cancelled, choose **Download again**. You can stop an export at any time: the chats already downloaded are saved as `chatgpt_conversations_INCOMPLETE.json`.
+3. Select **I saved the file** to update local history. Unreadable or unverified records stay eligible for retry. If ChatGPT keeps rate limiting, the export pauses with an incomplete file and a **Continue export** button. Nothing downloaded is lost, and the next export fetches only the missing chats.
 
 The kit skips confirmed conversations only for the same account, revision and branch/summary settings. Unknown dates, ambiguous accounts and legacy ID-only records are included again. Disable skipping in Settings for a full export.
 

@@ -365,7 +365,7 @@
         </nav>
       </header>
     <div class="drop-zone-inner">
-      <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Export viewer v3.0.2</div></div>
+      <div class="brandbar"><div class="brand">GPT<i>&gt;&gt;</i>CLAUDE</div><div class="brandmeta"><span class="led"></span>Export viewer v3.0.5</div></div>
       <div class="dz-body">
         <p>Drop your files here or choose them below. If you have a ZIP, extract it first.</p>
         <div class="dz-tiles">
@@ -450,6 +450,7 @@
 
     <!-- CONVERSATIONS TAB -->
     <div class="tab-panel active" id="panel-conversations">
+      <div class="old-export-banner" id="incomplete-banner" role="status" style="display:none;"></div>
       <div class="old-export-banner" id="old-export-banner" style="display:none;">
         Regenerated replies are not in this export. <a href="https://gpt2claude.com" target="_blank">Re-export with the latest tool</a> to see them.
       </div>
@@ -504,7 +505,7 @@
       <a href="viewer.html" download style="color:var(--accent)">Save viewer</a>
       <button id="clear-view" style="font:inherit;color:inherit;background:none;border:0;cursor:pointer">Start over</button>
     </div>
-    <div class="viewer-footer" id="viewer-footer">Viewer v3.0.2</div>
+    <div class="viewer-footer" id="viewer-footer">Viewer v3.0.5</div>
   </div>
 
   <!-- MAIN CONTENT (hidden until file loaded) -->
@@ -525,6 +526,8 @@
 
 <script>
 var conversations = [];
+// IDs that an incomplete export says it does not contain. Loading the rest clears them.
+var missingIds = new Set();
 var memories = [];
 var instructionsData = null;
 var currentSort = "newest";
@@ -825,6 +828,14 @@ function processConversations(content) {
   });
   conversations = Array.from(merged.values());
   conversations.forEach(function(chat, i) { chat._index = i; });
+  // An export that stopped early names the chats it does not hold (kit 3.0.3 and later).
+  if (data && data.complete === false && data.incomplete && Array.isArray(data.incomplete.missing_ids)) {
+    data.incomplete.missing_ids.slice(0, 200000).forEach(function(id) {
+      if (typeof id === "string" && id.length <= 200) missingIds.add(id);
+    });
+  }
+  conversations.forEach(function(chat) { if (chat.sourceId && !chat.incomplete) missingIds.delete(chat.sourceId); });
+  showMissingBanner();
   currentConvId = null;
   currentModelFilter = "";
   clearTimeout(searchTimeout);
@@ -835,7 +846,8 @@ function processConversations(content) {
   document.getElementById("sidebar-stats").innerHTML = '<div class="statgrid">' +
     '<div class="statcell"><span>Chats</span><b>' + conversations.length.toLocaleString() + '</b></div>' +
     '<div class="statcell"><span>Messages</span><b>' + totalMsgs.toLocaleString() + '</b></div>' +
-    '<div class="statcell"><span>' + (withErrors > 0 ? 'Incomplete' : 'Branched') + '</span><b>' + (withErrors > 0 ? withErrors : branchedCount).toLocaleString() + '</b></div></div>';
+    '<div class="statcell"><span>' + (missingIds.size > 0 ? 'Missing' : withErrors > 0 ? 'Incomplete' : 'Branched') + '</span><b>' +
+      (missingIds.size > 0 ? missingIds.size : withErrors > 0 ? withErrors : branchedCount).toLocaleString() + '</b></div></div>';
 
   // Show banner for old exports without branch data
   if (exportFormatVersion < 3 && !isRawExport) {
@@ -845,7 +857,7 @@ function processConversations(content) {
 
   // Update version footer
   if (data.tool) {
-    document.getElementById("viewer-footer").textContent = "Viewer v3.0.2 · Export: " + data.tool;
+    document.getElementById("viewer-footer").textContent = "Viewer v3.0.5 · Export: " + data.tool;
   }
 
   renderConversationList();
@@ -853,6 +865,30 @@ function processConversations(content) {
   setupModelFilter();
   loadedTypes.conversations = true;
   return true;
+}
+
+// A file from a stopped export must never look complete.
+function showMissingBanner() {
+  var banner = document.getElementById("incomplete-banner");
+  if (!banner) return;
+  banner.textContent = "";
+  if (!missingIds.size) { banner.style.display = "none"; return; }
+  var text = document.createElement("span");
+  text.textContent = "Incomplete export: " + missingIds.size.toLocaleString() + " selected chat" + (missingIds.size === 1 ? " is" : "s are") +
+    " missing or unverified. Continue the export or try again, then load the new file here. ";
+  var toggle = document.createElement("a");
+  toggle.href = "#"; toggle.textContent = "Show the missing IDs";
+  var list = document.createElement("pre");
+  list.style.cssText = "display:none;margin-top:8px;max-height:140px;overflow:auto;font-family:var(--mono);font-size:0.7rem;color:var(--text-dim);white-space:pre-wrap;";
+  toggle.addEventListener("click", function(ev) {
+    ev.preventDefault();
+    var open = list.style.display === "none";
+    if (open) list.textContent = Array.from(missingIds).join("\n");
+    list.style.display = open ? "block" : "none";
+    toggle.textContent = open ? "Hide the missing IDs" : "Show the missing IDs";
+  });
+  banner.appendChild(text); banner.appendChild(toggle); banner.appendChild(list);
+  banner.style.display = "block";
 }
 
 // ===== PROCESS MEMORIES =====
