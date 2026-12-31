@@ -1,3 +1,21 @@
+# v3.0.3 Changelog (31 Dec 2026 UTC)
+
+A bug-fix release. An export that stops no longer loses what it has downloaded.
+
+- Keep downloaded chats when an export stops. Persistent rate limits, a lost connection, an expired sign-in or pressing Stop now pause the export and save what was collected as `chatgpt_conversations_INCOMPLETE.json`. The file says `"complete": false` and lists the IDs of the chats it does not contain. In 3.0.2 these cases ended with no file.
+- Continue a paused export in the same tab and end with one complete file. Or confirm the incomplete file and export again later: only the missing chats are fetched.
+- Wait as long as ChatGPT asks (`Retry-After`) when it rate limits, otherwise 30, 60 and 120 seconds, before pausing.
+- Update history only for chats in a file the user confirmed. A second confirmation after continuing covers only the new chats.
+- Retry a failed batch request up to three times. If it still fails, fetch that batch's chats one at a time and go back to batching. Batching is switched off for the run only when the endpoint is missing on two batches in a row or three batches in a row fail. In 3.0.2 one failed request disabled batching for the whole run.
+- Pause after five chats in a row fail with no data because of the server, the network or the sign-in, and hand those chats back for the next attempt, where 3.0.2 would have marked every remaining chat as an error.
+- Restore the ordered event log in the diagnostic report: list pages, batches, retries, waits, verification results, stops, continues and file saves, each with the time since the panel loaded. Events hold a fixed name, whole numbers, true/false and a few fixed words. Titles, IDs, addresses, tokens and message text cannot be recorded. The report is still previewed before saving.
+- Viewer: an incomplete file shows a notice with the number of missing chats and their IDs. Loading the file that holds them clears the notice.
+- Tests: late rate limit after 3,500 of 3,816 chats, blocked save, continue, late stop, next-run resume, one failed batch, missing batch endpoint, combined failures, `Retry-After`, lost connection and sign-in, and report privacy. Each runs against both the Firefox engine and the console script.
+
+Not in this release: saving progress to disk so that closing the tab or a browser crash loses nothing. That needs a decision on storing chats in browser storage.
+
+---
+
 # v3.0.2 Changelog (30 Dec 2026 UTC)
 
 - Read beyond short list pages, stop repeated pages and warn on mismatched totals. This includes the main, archived and shared lists.

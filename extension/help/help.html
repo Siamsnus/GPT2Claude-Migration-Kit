@@ -37,7 +37,7 @@
 <main>
 
 <h1>GPT<span class="arrow">&gt;&gt;</span>CLAUDE</h1>
-<p class="subtitle">Migration Kit v3.0.2 · Browser extension · Help</p>
+<p class="subtitle">Migration Kit v3.0.3 · Browser extension · Help</p>
 
 <h2>Getting started</h2>
 
@@ -76,14 +76,24 @@
 <h2>Features</h2>
 
 <h3>Confirm your download</h3>
-<p>Check that your conversation file appears in Downloads. Select <strong>I saved the file</strong> to update local history. If you cancelled the browser download, choose <strong>Download again</strong>. Cancelling an export leaves history unchanged.</p>
+<p>Check that your conversation file appears in Downloads. Select <strong>I saved the file</strong> to update local history. If you cancelled the browser download, choose <strong>Download again</strong>. Stopping an export keeps the chats already downloaded: they are saved as an incomplete file and history changes only when you confirm it.</p>
 <p>Later exports can skip unchanged chats with a known revision for that account and the same branch and reasoning settings. Unverified chats, older history without revisions and chats with unknown dates are eligible again. Turn off skipping for a full export.</p>
 
 <h3>Project discovery</h3>
 <p>Projects are read from ChatGPT's own project list, with two fallbacks. If that list cannot be read, the panel shows a warning instead of quietly exporting less.</p>
 
 <h3>Batch download and recovery</h3>
-<p>Conversations download 10 at a time. The kit retries missing records individually. Check errors and warnings. After repeated rate limits, wait and retry later.</p>
+<p>Conversations download 10 at a time. A failed batch is retried, and only that batch falls back to single requests. The kit retries missing records individually. Check errors and warnings.</p>
+
+<h3>If an export stops</h3>
+<p>When ChatGPT rate limits the export, the kit waits and tries again, using the waiting time ChatGPT asks for when it gives one. If the limit persists, the connection drops, the sign-in expires or you press <strong>Stop</strong>, the export pauses and nothing downloaded is lost.</p>
+<p>The chats collected so far are saved as <strong>chatgpt_conversations_INCOMPLETE.json</strong>. The file says that it is incomplete and lists the IDs of the chats it does not contain. From the paused screen you can:</p>
+<ul>
+<li><strong>Continue export</strong> to carry on in the same tab and end with one complete file.</li>
+<li><strong>I saved the incomplete file</strong> to record those chats in history. The next export then fetches only the missing ones, and the viewer can load both files together.</li>
+<li><strong>Download again</strong> if the browser blocked the save. This needs no connection.</li>
+</ul>
+<p>Closing the tab ends a paused export. The incomplete file in Downloads is unaffected.</p>
 
 <h3>History</h3>
 <p>The History tab shows your last 20 confirmed exports. The separate list of saved revisions persists until you clear history in Settings. It is stored only in your browser.</p>

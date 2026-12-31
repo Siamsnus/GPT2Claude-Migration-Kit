@@ -1,4 +1,4 @@
-// GPT2Claude Migration Kit — Export Engine v3.0.2
+// GPT2Claude Migration Kit — Export Engine v3.0.3
 // Core export logic — all API interaction happens here
 // Fixes: current_node traversal, batch ID matching, shared pagination,
 //        rich content handling, confirmed revisions, truncation recovery
@@ -8,7 +8,7 @@
 var G2C = (function() {
   "use strict";
 
-  var VERSION = "3.0.2";
+  var VERSION = "3.0.3";
   var BUILD = "";
   var _curMapping = null, _curPath = null, _inBranch = 0; // mapping of the chat being processed, for fragment checks
   var BATCH_SIZE = 10;
@@ -30,9 +30,31 @@ var G2C = (function() {
   function priv(v) { return PM + String(v == null ? "" : v).split(PM).join("") + PM; }
   function showText(v) { return String(v).split(PM).join(""); }
   function bump(obj, key, by) { key = String(key); obj[key] = (obj[key] || 0) + (by || 1); }
+
+  // Ordered event log for the diagnostic report: what happened, in what order, and when.
+  // An event is a fixed name plus whole numbers, true/false and a few fixed words.
+  // Nothing from a chat, a title, an ID, a token or an address can get in.
+  var EVENT_LIMIT = 1500;
+  var EVENT_WORDS = ["main", "archived", "shared", "projects", "complete", "cancelled", "rate_limit", "connection",
+    "signed_out", "error", "recovered", "disagree", "repeated", "unreadable", "http", "page_limit"];
+  function event(name, data) {
+    if (!diag || !diag.events) return;
+    var row = { t: Math.round((Date.now() - diag.started) / 100) / 10, e: String(name).replace(/[^a-z_]/g, "").slice(0, 32) };
+    for (var key in (data || {})) {
+      var value = data[key], safeKey = String(key).replace(/[^a-z_]/g, "").slice(0, 24);
+      if (!safeKey || safeKey === "t" || safeKey === "e") continue;
+      if (typeof value === "number" && isFinite(value)) row[safeKey] = Math.round(value);
+      else if (typeof value === "boolean") row[safeKey] = value;
+      else if (typeof value === "string" && EVENT_WORDS.indexOf(value) !== -1) row[safeKey] = value;
+    }
+    // Keep the beginning and the most recent part of a very long run.
+    if (diag.events.length >= EVENT_LIMIT) { diag.events.splice(EVENT_LIMIT / 2, 1); diag.eventsDropped++; }
+    diag.events.push(row);
+  }
   function newDiag() {
     return {
       calls: 0, failed: 0, endpoints: Object.create(null), logCount: 0, warningCount: 0,
+      started: Date.now(), events: [], eventsDropped: 0, rateWaits: 0,
       content: { nodes: 0, content_types: {}, empty_by_type: {}, part_types: {}, roles: {}, recipients: {}, metadata_keys: {},
                  fallback_structured: 0, fallback_json: 0, fallback_text_field: 0, fallback_json_types: {}, unknown_part_keys: {},
                  content_keys_by_type: {}, part_keys_by_type: {}, placeholder_thinking: 0,
@@ -745,6 +767,7 @@ var G2C = (function() {
   async function readList(label, url, onPage) {
     var rows = [], seen = new Set(), offset = 0, total = null;
     var shortPages = 0, duplicates = 0, pages = 0;
+    var listName = /^Shared/.test(label) ? "shared" : /^Archived/.test(label) ? "archived" : "main";
     try {
       for (; pages < 2000; pages++) {
         var res = await fetch(url + offset, { credentials: "include", headers: headers() });
@@ -752,6 +775,7 @@ var G2C = (function() {
         var page = await res.json();
         if (!page || !Array.isArray(page.items)) throw new Error("unexpected list format");
         if (Number.isSafeInteger(page.total)) total = Math.max(total || 0, page.total);
+        event("list_page", { list: listName, offset: offset, items: page.items.length });
         if (!page.items.length) break;
         var before = rows.length, invalid = 0;
         page.items.forEach(function(item) {
@@ -763,6 +787,7 @@ var G2C = (function() {
         if (invalid) warn(label + " skipped " + invalid + " records without an ID.");
         if (rows.length === before) {
           warn(label + " stopped at a repeated or unreadable page. Some chats may be missing.");
+          event("list_stopped", { list: listName, offset: offset, why: "repeated" });
           break;
         }
         if (onPage) onPage(rows, before);
@@ -772,12 +797,15 @@ var G2C = (function() {
       }
       if (pages === 2000) warn(label + " reached the page limit. Check the export for missing chats.");
     } catch (error) {
+      var listStatus = /^HTTP (\d{3})$/.exec(error.message || "");
+      event("list_stopped", { list: listName, offset: offset, why: listStatus ? "http" : "unreadable", status: listStatus ? Number(listStatus[1]) : 0, rows: rows.length });
       if (!rows.length && onPage) throw error;
       warn(label + " stopped early. Some chats may be missing.");
     }
     if (total !== null && total !== rows.length) {
       warn(label + " returned " + rows.length + " unique chats, but reported " + total + ". Check for missing chats.");
     }
+    event("list_done", { list: listName, rows: rows.length, pages: pages, short_pages: shortPages, repeated: duplicates, reported_total: total === null ? -1 : total });
     return { rows: rows, shortPages: shortPages, duplicates: duplicates };
   }
 
@@ -917,6 +945,7 @@ var G2C = (function() {
             }
             projPages++;
             var pcData = pc.json;
+            event("list_page", { list: "projects", page: projPages, items: Array.isArray(pcData.items) ? pcData.items.length : -1 });
             var pcItems = pcData.items;
             if (!Array.isArray(pcItems)) { warn("Could not read a project page. Some chats may be missing."); break; }
             projTotal += pcItems.length;
@@ -1066,24 +1095,56 @@ var G2C = (function() {
     });
   }
 
+  // ── Rate limits ──
+  // A 429 is a request to wait, not a reason to throw away what is already downloaded.
+  // Each request waits a few times by itself; after that the export pauses with its work kept.
+  var RATE_WAITS = 3;
+  var RATE_WAIT_MS = [30000, 60000, 120000];
+
+  function retryAfterMs(response) {
+    try {
+      var value = response.headers && response.headers.get ? response.headers.get("Retry-After") : null;
+      if (!value) return 0;
+      var seconds = Number(value);
+      if (!isFinite(seconds)) {
+        var when = Date.parse(value);
+        seconds = isNaN(when) ? 0 : (when - Date.now()) / 1000;
+      }
+      if (!(seconds > 0)) return 0;
+      return Math.min(Math.ceil(seconds), 600) * 1000; // never sleep longer than ten minutes on a server's word
+    } catch (_) { return 0; }
+  }
+
+  function exportStop(reason, message) {
+    var stop = new Error(message || reason);
+    stop.name = "ExportStop";
+    stop.reason = reason;
+    return stop;
+  }
+
   async function requestChat(request, signal) {
-    for (var attempt = 0; attempt <= 3; attempt++) {
+    for (var attempt = 0; ; attempt++) {
       checkCancelled(signal);
       var response = await request();
       if (response.status !== 429) return response;
-      if (attempt === 3) {
-        var limit = new Error("Rate limit persisted. Try again later. Export history is unchanged.");
+      var asked = retryAfterMs(response);
+      if (attempt >= RATE_WAITS) {
+        event("rate_limit_stop", { waits: attempt, retry_after_s: asked / 1000 });
+        var limit = new Error("ChatGPT is still rate limiting after " + attempt + " waits.");
         limit.name = "RateLimitError";
         throw limit;
       }
-      log("Rate limited. Waiting 30 seconds before retry " + (attempt + 1) + " of 3.", "error");
-      await pause(30000, signal);
+      var wait = asked || RATE_WAIT_MS[attempt] || 120000;
+      diag.rateWaits = (diag.rateWaits || 0) + 1;
+      event("rate_limit", { attempt: attempt + 1, wait_s: wait / 1000, server_asked: !!asked });
+      log("Rate limited. Waiting " + Math.round(wait / 1000) + " seconds before retry " + (attempt + 1) + " of " + RATE_WAITS + ".", "error");
+      await pause(wait, signal);
     }
   }
 
   function stopIfNeeded(error, signal) {
     checkCancelled(signal);
-    if (error.name === "RateLimitError" || error.name === "AbortError") throw error;
+    if (error.name === "RateLimitError" || error.name === "AbortError" || error.name === "ExportStop") throw error;
   }
 
   function needsVerification(conv) {
@@ -1093,6 +1154,18 @@ var G2C = (function() {
       (age > 7 && conv._mapping_node_count < 20) || (age > 1 && conv.message_count < 4);
   }
 
+  var STOP_TEXT = {
+    rate_limit: "ChatGPT kept rate limiting the export",
+    cancelled: "You stopped the export",
+    connection: "The connection to ChatGPT failed several times in a row",
+    signed_out: "ChatGPT stopped accepting the sign-in",
+    error: "The export hit an unexpected error"
+  };
+  var TROUBLE_LIMIT = 5;        // failed chats in a row, with no data at all, before the export pauses
+  var BATCH_TRIES = 3;          // attempts for one batch before its chats are fetched one at a time
+  var BATCH_RETRY_MS = [2000, 5000];
+  var BATCH_GONE = { 404: 1, 405: 1, 410: 1, 501: 1 }; // the batch endpoint itself is missing
+
   async function downloadConversations(conversations, history, onProgress, opts) {
     await authenticate();
     opts = opts || {};
@@ -1100,16 +1173,18 @@ var G2C = (function() {
     var options = { includeBranches: opts.includeBranches !== false, includeThinking: opts.includeThinking !== false };
     exportOpts.includeThinking = options.includeThinking;
     var pending = conversations.filter(function(chat) { return !alreadySaved(chat, history, options); });
-    var regular = pending.filter(function(chat) { return !chat._shared; });
-    var shared = pending.filter(function(chat) { return chat._shared; });
-    var total = pending.length, startTime = Date.now();
-    var output = {
-      export_date: new Date().toISOString(), tool: "GPT2Claude Migration Kit v" + VERSION,
-      format_version: 8, options: { include_branches: options.includeBranches, include_thinking: options.includeThinking },
-      warnings: [], total_conversations: total, conversations: []
-    };
+    // One queue, in download order. `cursor` is the first chat not dealt with yet, so a stop
+    // at any point knows exactly which chats are still missing.
+    var queue = pending.filter(function(chat) { return !chat._shared; })
+      .concat(pending.filter(function(chat) { return chat._shared; }));
+    var total = queue.length, startTime = Date.now(), exportDate = new Date().toISOString();
+    var records = [], cursor = 0;
     var success = 0, failed = [], revisions = [];
-    var checked = 0, recovered = 0, batchEnabled = true;
+    var checked = 0, recovered = 0;
+    var batchEnabled = true, batchStreak = 0, goneStreak = 0, batchCalls = 0, batchFailures = 0;
+    var trouble = 0, stops = 0, running = true;
+    var credited = 0, creditedSuccess = 0, warnedFailed = 0, lastFileCount = -1;
+    event("download_start", { selected: conversations.length, to_fetch: total, batch_size: BATCH_SIZE });
 
     function parse(detail, meta) {
       if (!detail || (!meta._shared && (detail.conversation_id || detail.id) &&
@@ -1131,11 +1206,20 @@ var G2C = (function() {
       return parse(await res.json(), meta);
     }
 
+    // The server or the network failing is different from one chat being unreadable.
+    function transportStatus(error) {
+      if (error && error.name === "TypeError") return -1; // fetch itself failed: offline, DNS, reset
+      var m = error && /^HTTP (\d{3})$/.exec(error.message || "");
+      if (!m) return 0;
+      var status = Number(m[1]);
+      return status === 401 || status === 403 || status === 408 || status >= 500 ? status : 0;
+    }
+
     // A missing, empty or suspect batch entry gets one individual verification.
     // Preserve readable partial data on failure, but never advance its history.
     async function collect(meta, detail) {
       checkCancelled(signal);
-      var conv = null, problem = null;
+      var conv = null, problem = null, counted = false;
       if (detail) {
         try { conv = parse(detail, meta); } catch (_) { /* retry individually */ }
       }
@@ -1145,39 +1229,65 @@ var G2C = (function() {
           var verified = await single(meta);
           if (conv && verified.message_count < conv.message_count) {
             problem = "Individual and batch responses disagree";
+            event("verify", { result: "disagree" });
           } else {
             if (detail && (!conv || verified.message_count > conv.message_count)) {
               recovered++;
               verified._truncation_recovered = true;
+              event("verify", { result: "recovered" });
             }
             conv = verified;
           }
         } catch (error) {
           stopIfNeeded(error, signal);
+          var status = transportStatus(error);
+          event("chat_failed", { status: status > 0 ? status : 0, network: status === -1, had_batch_copy: !!conv });
+          if (!conv && status) {
+            // Several chats in a row with nothing to show for them means the service or the
+            // sign-in is gone. Pause here and hand those chats back, not thousands of error rows.
+            trouble++; counted = true;
+            if (trouble >= TROUBLE_LIMIT) {
+              var undo = trouble - 1;
+              records.splice(records.length - undo, undo);
+              failed.splice(failed.length - undo, undo);
+              cursor -= undo;
+              trouble = 0;
+              throw exportStop(status === 401 || status === 403 ? "signed_out" : "connection");
+            }
+          }
           problem = conv ? "Could not verify completeness" : "No readable messages or response";
           if (/^HTTP \d{3}$/.test(error.message)) problem += " (" + error.message + ")";
         }
         await pause(500, signal);
       }
       if (problem) {
+        if (!counted) trouble = 0;
         var entry = conv || { id: meta.id, title: meta.title || "Untitled", message_count: 0, messages: [] };
         entry.error = problem;
-        output.conversations.push(entry);
+        records.push(entry);
         failed.push({ id: entry.id, title: entry.title, reason: problem });
       } else {
-        output.conversations.push(conv);
+        trouble = 0;
+        records.push(conv);
         success++;
         var record = revisionOf(meta, options);
         if (record) revisions.push(record);
       }
-      if (onProgress) onProgress(output.conversations.length, total, meta.title || "Untitled", startTime);
+      if (records.length % 100 === 0) event("progress", { done: records.length, total: total, ok: success, failed: failed.length });
+      if (onProgress) onProgress(records.length, total, meta.title || "Untitled", startTime);
     }
 
-    for (var bi = 0; bi < regular.length; bi += BATCH_SIZE) {
-      var batch = regular.slice(bi, bi + BATCH_SIZE);
+    // One batch of up to ten chats. A temporary failure is retried, then only this batch falls
+    // back to single requests. Batching is switched off for the run only when the endpoint
+    // looks gone: the same refusal on batch after batch.
+    async function fetchBatch(batch) {
       var byId = new Map();
-      if (batchEnabled) {
+      if (!batchEnabled) return byId;
+      var lastStatus = 0;
+      for (var attempt = 0; attempt < BATCH_TRIES; attempt++) {
+        var began = Date.now();
         try {
+          batchCalls++;
           var response = await requestChat(function() {
             return fetch("https://chatgpt.com/backend-api/conversations/batch", {
               method: "POST", credentials: "include", signal: signal,
@@ -1185,60 +1295,173 @@ var G2C = (function() {
               body: JSON.stringify({ conversation_ids: batch.map(function(c) { return c.id; }) })
             });
           }, signal);
-          if (response.status !== 200) throw new Error("Batch unavailable");
-          var data = await response.json();
-          Object.values(data).forEach(function(item) {
-            if (item && (item.conversation_id || item.id)) byId.set(item.conversation_id || item.id, item);
-          });
-          if (!byId.size) throw new Error("No batch records");
+          lastStatus = response.status;
+          if (response.status === 200) {
+            var data = await response.json();
+            Object.values(data || {}).forEach(function(item) {
+              if (item && (item.conversation_id || item.id)) byId.set(item.conversation_id || item.id, item);
+            });
+            if (byId.size) {
+              if (attempt > 0) event("batch_recovered", { attempt: attempt + 1 });
+              batchStreak = 0; goneStreak = 0;
+              return byId;
+            }
+            lastStatus = 0; // answered, but with nothing usable
+          }
         } catch (error) {
           stopIfNeeded(error, signal);
-          log("Batch unavailable. Continuing with individual chats.", "error");
-          batchEnabled = false;
+          lastStatus = error && error.name === "TypeError" ? -1 : 0;
         }
+        batchFailures++;
+        event("batch_failed", { attempt: attempt + 1, status: lastStatus > 0 ? lastStatus : 0, network: lastStatus === -1,
+          size: batch.length, ms: Date.now() - began });
+        // Refusals that will not change on a retry: the endpoint is missing, or the request is not allowed.
+        if (BATCH_GONE[lastStatus] || lastStatus === 400 || lastStatus === 401 || lastStatus === 403 ||
+            lastStatus === 413 || lastStatus === 422) break;
+        if (attempt + 1 < BATCH_TRIES) await pause(BATCH_RETRY_MS[attempt] || 5000, signal);
       }
-      for (var row of batch) await collect(row, byId.get(row.id));
-      if (bi + BATCH_SIZE < regular.length) await pause(500, signal);
+      batchStreak++;
+      goneStreak = BATCH_GONE[lastStatus] ? goneStreak + 1 : 0;
+      if (goneStreak >= 2 || batchStreak >= 3) {
+        batchEnabled = false;
+        event("batch_disabled", { failed_batches: batchStreak, endpoint_missing: goneStreak >= 2 });
+        log("The batch endpoint is not answering. Continuing one chat at a time.", "error");
+      } else {
+        event("batch_fallback", { size: batch.length });
+        log("One batch failed. Fetching its " + batch.length + " chats one at a time, then batching again.", "error");
+      }
+      return new Map();
     }
-    for (var share of shared) await collect(share, null);
-    checkCancelled(signal);
 
-    var branches = { conversations_with_branches: 0, branches: 0, branch_messages: 0, included: options.includeBranches };
-    output.conversations.forEach(function(item) {
-      if (!item.branch_count) return;
-      branches.conversations_with_branches++;
-      branches.branches += item.branch_count;
-      branches.branch_messages += item.branch_message_count || 0;
-    });
-    output.branch_summary = branches;
-    if (failed.length) warn(failed.length + " chat(s) were unreadable or unverified. Look for the error field and retry them.");
-    output.warnings = getWarnings();
-    diag.download = { requested: total, success: success, errors: failed.length,
-      skipped_incremental: conversations.length - total, truncation_candidates: checked, truncation_recovered: recovered };
-    var json = JSON.stringify(output, null, 2);
-    var size = fmtBytes(new Blob([json]).size);
-    function downloadAgain() {
-      if (total) downloadFile(json, "chatgpt_all_conversations.json", "application/json");
-    }
-    downloadAgain();
-    var confirmation = null;
-    function confirmSaved() {
-      if (!total || !success) return Promise.resolve(false);
-      if (!confirmation) {
-        confirmation = browser.runtime.sendMessage({
-          type: "saveExport", revisions: revisions, count: success, errors: failed.length, size: size,
-          exportType: total < conversations.length ? "Incremental" : "Full export"
-        }).then(function(result) {
-          if (!result || !result.success) throw new Error("Could not update local history");
-          return true;
-        }).catch(function(error) { confirmation = null; throw error; });
+    async function run() {
+      var stop = null;
+      try {
+        while (cursor < queue.length) {
+          checkCancelled(signal);
+          if (queue[cursor]._shared) { await collect(queue[cursor], null); cursor++; continue; }
+          var batch = [];
+          for (var b = cursor; b < queue.length && batch.length < BATCH_SIZE && !queue[b]._shared; b++) batch.push(queue[b]);
+          var byId = await fetchBatch(batch);
+          for (var r = 0; r < batch.length; r++) { await collect(batch[r], byId.get(batch[r].id)); cursor++; }
+          if (cursor < queue.length) await pause(500, signal);
+        }
+      } catch (error) {
+        if (error.name === "AbortError") stop = "cancelled";
+        else if (error.name === "RateLimitError") stop = "rate_limit";
+        else if (error.name === "ExportStop") stop = error.reason;
+        else { stop = "error"; log("The export stopped: " + error.message, "error"); }
       }
-      return confirmation;
+      return finish(stop);
     }
-    var seconds = Math.round((Date.now() - startTime) / 1000);
-    return { success: success, errors: failed.length, failed: failed, size: size,
-      elapsed: seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m " + seconds % 60 + "s",
-      branches: branches, warnings: output.warnings, output: output, confirmSaved: confirmSaved, downloadAgain: downloadAgain };
+
+    // Build the file from whatever has been collected. A stopped export is saved too,
+    // marked as incomplete and listing the chats it does not contain.
+    function finish(stop) {
+      running = false;
+      var missing = queue.slice(cursor);
+      var branches = { conversations_with_branches: 0, branches: 0, branch_messages: 0, included: options.includeBranches };
+      records.forEach(function(item) {
+        if (!item.branch_count) return;
+        branches.conversations_with_branches++;
+        branches.branches += item.branch_count;
+        branches.branch_messages += item.branch_message_count || 0;
+      });
+      if (failed.length > warnedFailed) {
+        warn(failed.length + " chat(s) were unreadable or unverified. Look for the error field and retry them.");
+        warnedFailed = failed.length;
+      }
+      var notes = getWarnings();
+      var file = {
+        export_date: exportDate, tool: "GPT2Claude Migration Kit v" + VERSION,
+        format_version: 8, complete: !stop
+      };
+      if (stop) {
+        stops++;
+        file.incomplete = {
+          reason: stop, stopped_at: new Date().toISOString(),
+          selected: total, included: records.length, missing: missing.length,
+          missing_ids: missing.map(function(chat) { return chat.id; }),
+          note: "This export stopped early. The chats listed in missing_ids are not in this file."
+        };
+        notes = notes.concat(["INCOMPLETE EXPORT: " + records.length + " of " + total + " selected chats are in this file. " +
+          missing.length + " were not downloaded. " + STOP_TEXT[stop] + "."]);
+        log(STOP_TEXT[stop] + ". " + records.length + " of " + total + " chats are kept.", "error");
+      }
+      file.options = { include_branches: options.includeBranches, include_thinking: options.includeThinking };
+      file.warnings = notes;
+      file.total_conversations = total;
+      file.branch_summary = branches;
+      file.conversations = records.slice();
+      diag.download = { requested: total, success: success, errors: failed.length,
+        skipped_incremental: conversations.length - total, truncation_candidates: checked, truncation_recovered: recovered,
+        missing: missing.length, stops: stops, batch_requests: batchCalls, batch_failures: batchFailures,
+        rate_limit_waits: diag.rateWaits || 0 };
+      var json = JSON.stringify(file, null, 2);
+      var bytes = new Blob([json]).size, size = fmtBytes(bytes);
+      var filename = stop ? "chatgpt_conversations_INCOMPLETE.json" : "chatgpt_all_conversations.json";
+      // A stop before anything was collected has nothing worth a file.
+      var worthSaving = stop ? records.length > 0 : total > 0;
+      function downloadAgain() {
+        if (worthSaving) downloadFile(json, filename, "application/json");
+      }
+      event(stop ? "stopped" : "finished", { reason: stop || "complete", done: records.length, total: total, ok: success,
+        failed: failed.length, missing: missing.length });
+      // A second stop with nothing new collected would only save the same file again.
+      if (worthSaving && !(stop && records.length === lastFileCount)) {
+        downloadAgain();
+        lastFileCount = records.length;
+        event("file_requested", { complete: !stop, chats: records.length, kb: Math.round(bytes / 1024) });
+      }
+
+      // History is credited only for what this file holds, and only once the user says it is saved.
+      var upTo = revisions.length, successNow = success, confirmation = null;
+      function confirmSaved() {
+        if (!worthSaving || !successNow) return Promise.resolve(false);
+        if (upTo <= credited && successNow <= creditedSuccess) return Promise.resolve(true);
+        if (!confirmation) {
+          confirmation = browser.runtime.sendMessage({
+            type: "saveExport", revisions: revisions.slice(credited, upTo), count: successNow - creditedSuccess,
+            errors: failed.length, size: size,
+            exportType: stop ? "Incomplete" : total < conversations.length ? "Incremental" : "Full export"
+          }).then(function(result) {
+            if (!result || !result.success) throw new Error("Could not update local history");
+            event("history_confirmed", { chats: successNow - creditedSuccess });
+            credited = Math.max(credited, upTo);
+            creditedSuccess = Math.max(creditedSuccess, successNow);
+            return true;
+          }).catch(function(error) { confirmation = null; throw error; });
+        }
+        return confirmation;
+      }
+
+      // Carry on from the first missing chat, in this tab, with everything collected so far.
+      function resume(nextSignal) {
+        if (!stop || !missing.length) return Promise.reject(new Error("Nothing left to continue"));
+        if (running) return Promise.reject(new Error("The export is already running"));
+        running = true;
+        signal = nextSignal;
+        trouble = 0;
+        return (async function() {
+          try {
+            token = null; // the sign-in may have expired while paused
+            await authenticate();
+          } catch (error) { running = false; throw error; }
+          event("resumed", { done: records.length, remaining: queue.length - cursor });
+          log("Continuing the export: " + (queue.length - cursor) + " chats left.");
+          return run();
+        })();
+      }
+
+      var seconds = Math.round((Date.now() - startTime) / 1000);
+      return { success: success, errors: failed.length, failed: failed.slice(), size: size,
+        elapsed: seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m " + seconds % 60 + "s",
+        branches: branches, warnings: file.warnings, output: file, confirmSaved: confirmSaved, downloadAgain: downloadAgain,
+        filename: filename, incomplete: !!stop,
+        stop: stop ? { reason: stop, text: STOP_TEXT[stop], included: records.length, selected: total, missing: missing.length } : null,
+        resume: stop && missing.length ? resume : null };
+    }
+
+    return run();
   }
 
   // ── Export Instructions ──
@@ -1795,12 +2018,17 @@ var G2C = (function() {
 
   function buildDiagnosticReport() {
     return {
-      report: "GPT2Claude diagnostic report", report_version: 2, tool_version: VERSION,
+      report: "GPT2Claude diagnostic report", report_version: 3, tool_version: VERSION,
       summary: getDiagSummary(),
       endpoints: JSON.parse(JSON.stringify(diag.endpoints)),
       scan: counts(diag.scan, ["total", "short_pages", "repeated_entries", "in_projects", "archived", "shared_only"]),
-      download: counts(diag.download, ["requested", "success", "errors", "skipped_incremental", "truncation_candidates", "truncation_recovered"]),
-      conversations: counts(diag.conversations, ["processed", "no_mapping", "zero_messages", "with_branches"])
+      download: counts(diag.download, ["requested", "success", "errors", "skipped_incremental", "truncation_candidates", "truncation_recovered",
+        "missing", "stops", "batch_requests", "batch_failures", "rate_limit_waits"]),
+      conversations: counts(diag.conversations, ["processed", "no_mapping", "zero_messages", "with_branches"]),
+      // What happened, in order. "t" is seconds since the panel loaded.
+      events_started: new Date(diag.started).toISOString(),
+      events_dropped: diag.eventsDropped,
+      events: diag.events.map(function(row) { return Object.assign({}, row); })
     };
   }
 

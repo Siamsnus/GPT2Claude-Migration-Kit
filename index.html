@@ -17,11 +17,11 @@
 <meta property="og:description" content="Save a searchable copy of your chats, import memories and continue a project in Claude. Follow the illustrated guide or open an existing export.">
 <meta property="og:image:alt" content="GPT2Claude Migration Kit and its offline conversation viewer">
 <meta property="og:url" content="https://gpt2claude.com/">
-<meta property="og:image" content="https://gpt2claude.com/og-image.png?v=3.0.2-2b57ac33">
+<meta property="og:image" content="https://gpt2claude.com/og-image.png?v=3.0.3-2b57ac33">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Move from ChatGPT to Claude with GPT2Claude">
 <meta name="twitter:description" content="Save a searchable copy of your chats, import memories and continue a project in Claude. Follow the illustrated guide or open an existing export.">
-<meta name="twitter:image" content="https://gpt2claude.com/og-image.png?v=3.0.2-2b57ac33">
+<meta name="twitter:image" content="https://gpt2claude.com/og-image.png?v=3.0.3-2b57ac33">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -32,8 +32,8 @@
       "url": "https://gpt2claude.com/",
       "applicationCategory": "BrowserApplication",
       "operatingSystem": "Desktop Firefox 140+, Chrome, Edge and Brave. Safari on macOS is untested.",
-      "softwareVersion": "3.0.2",
-      "downloadUrl": "https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi",
+      "softwareVersion": "3.0.3",
+      "downloadUrl": "https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.3/gpt2claude-migration-kit-3.0.3.xpi",
       "description": "Free, open-source tool for exporting ChatGPT memories, conversations, custom instructions, Library files and generated images. Browse saved chats offline and choose what to share with Claude.",
       "offers": {
         "@type": "Offer",
@@ -112,7 +112,7 @@
           "name": "What should I do if a download stops?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Look in your browser’s Downloads list first. If a conversation file failed, use Download again while the panel is open. If you already closed ChatGPT, reopen it and repeat the export. Confirm saving only after you have checked the file."
+            "text": "Nothing already downloaded is lost. If ChatGPT rate limits the export, the connection drops or you stop it, the kit saves what it has as chatgpt_conversations_INCOMPLETE.json and lists the chats still missing. Choose Continue export to carry on in the same tab, or confirm the saved file and export again later: only the missing chats are fetched. The viewer shows how many chats an incomplete file lacks."
           }
         },
         {
@@ -352,7 +352,7 @@
   <div class="wrap">
     <div class="showcase">
       <div>
-        <div class="eyebrow"><span class="led"></span>Migration Kit v3.0.2 · Open source · MIT</div>
+        <div class="eyebrow"><span class="led"></span>Migration Kit v3.0.3 · Open source · MIT</div>
         <h1>Move from ChatGPT <em>to Claude.</em></h1>
         <p class="lede">Export your ChatGPT history, memories and custom instructions for free. Search your chats offline, then choose what to share with Claude.</p>
         <div class="cta">
@@ -362,8 +362,8 @@
         </div>
       </div>
       <figure class="preview">
-        <a href="docs/img/viewer.png?v=3.0.2" aria-label="View full-size screenshot of the conversation viewer">
-          <img src="docs/img/viewer.png?v=3.0.2" width="1120" height="740" alt="The viewer showing a sample Kyoto trip, chat search and two versions of a reply">
+        <a href="docs/img/viewer.png?v=3.0.3" aria-label="View full-size screenshot of the conversation viewer">
+          <img src="docs/img/viewer.png?v=3.0.3" width="1120" height="740" alt="The viewer showing a sample Kyoto trip, chat search and two versions of a reply">
         </a>
         <figcaption>Conversation viewer · Sample chats · Select to enlarge</figcaption>
       </figure>
@@ -420,22 +420,22 @@
     <div class="setup">
       <div class="setup-tools">
         <div id="firefox-option">
-          <span class="eyebrow"><span class="led"></span>Signed extension · v3.0.2</span>
+          <span class="eyebrow"><span class="led"></span>Signed extension · v3.0.3</span>
           <h3>Firefox extension</h3>
           <p>An extension adds a button to your browser. You’ll need Firefox 140 or newer on a computer. Check the permissions before you add it.</p>
           <div class="cta">
-            <a id="firefox-download" class="btn" href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.2/gpt2claude-migration-kit-3.0.2.xpi">Download for Firefox</a>
-            <a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.2" target="_blank" rel="noopener noreferrer">Release notes and checksums</a>
+            <a id="firefox-download" class="btn" href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/download/v3.0.3/gpt2claude-migration-kit-3.0.3.xpi">Download for Firefox</a>
+            <a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/releases/tag/v3.0.3" target="_blank" rel="noopener noreferrer">Release notes and checksums</a>
           </div>
         </div>
         <div id="script-option">
-          <span class="eyebrow">Console script · v3.0.2</span>
+          <span class="eyebrow">Console script · v3.0.3</span>
           <h3>Run in your ChatGPT tab</h3>
           <p>A script is code. The Console is a browser tool that runs it on the page you have open. This script can read your chats. Only run it if you understand and trust the code.</p>
           <p class="note">Prefer to skip the code? <a href="#install-firefox">Use Firefox</a> or <a href="#share">type a preference into Claude</a>.</p>
           <div class="cta">
             <button hidden class="btn" id="copy-script" type="button"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>Copy script</button>
-            <a id="script-source" href="gpt2claude-console.js?v=3.0.2" target="_blank" rel="noopener noreferrer">Read the script</a>
+            <a id="script-source" href="gpt2claude-console.js?v=3.0.3" target="_blank" rel="noopener noreferrer">Read the script</a>
           </div>
           <p id="copy-status" role="status" aria-live="polite"></p>
           <figure class="example">
@@ -735,7 +735,7 @@
 
 <section id="new">
   <div class="wrap">
-    <p class="section-label">New in 3.0.2</p>
+    <p class="section-label">New in 3.0.3</p>
     <h2 class="h2sub">Check for missing or duplicate conversations</h2>
     <div class="grid2">
       <ul class="plain">
@@ -743,7 +743,7 @@
         <li>Open the download and check a recent chat and an older one. Only then click “I saved the file” in the export panel.</li>
       </ul>
       <ul class="plain">
-        <li>Run the export again to retry empty or unverified conversations. If ChatGPT asks you to slow down, wait before retrying.</li>
+        <li>A stopped export keeps what it downloaded. It saves an incomplete file, lists the missing chats and lets you continue. Run the export again to retry empty or unverified conversations.</li>
         <li>Open several archives together in the viewer. When chat IDs match, it keeps the newest readable version in view.</li>
       </ul>
     </div>
@@ -762,7 +762,7 @@
     <details><summary>Which file should I open in the ChatGPT export viewer?</summary><p>For chats from the kit, choose chatgpt_all_conversations.json. For saved memories, choose chatgpt_memories.md. For custom instructions, choose chatgpt_instructions.json. If you have a ZIP, extract it before selecting files.</p></details>
     <details><summary>Why are my archived chats missing?</summary><p>Check the account you’re signed in to. In the export panel, open Settings and turn on “Include archived conversations” before scanning again. Check the warnings when the scan ends. The kit can’t recover deleted conversations.</p></details>
     <details><summary>Why does my second export have fewer chats?</summary><p>If you confirmed saving a previous download, the kit can skip unchanged chats. To make a fresh copy of everything available, turn off “Skip unchanged chats after I confirm saving” in Settings, clear any filters and run the export again.</p></details>
-    <details><summary>What should I do if a download stops?</summary><p>Look in your browser’s Downloads list first. If a conversation file failed, use Download again while the panel is open. If you already closed ChatGPT, reopen it and repeat the export. Confirm saving only after you have checked the file.</p></details>
+    <details><summary>What should I do if a download stops?</summary><p>Nothing already downloaded is lost. If ChatGPT rate limits the export, the connection drops or you stop it, the kit saves what it has as chatgpt_conversations_INCOMPLETE.json and lists the chats still missing. Choose Continue export to carry on in the same tab, or confirm the saved file and export again later: only the missing chats are fetched. The viewer shows how many chats an incomplete file lacks.</p></details>
     <details><summary>How can I report an export problem without sharing my chats?</summary><p>Include the kit version, your browser and the steps that led to the problem. Use invented examples. The Debug tab lets you preview a diagnostic summary. Review it before sharing and keep raw chats, account files and private links out of public issues.</p></details>
     <p class="note"><a href="https://github.com/Siamsnus/GPT2Claude-Migration-Kit/issues">Report a problem on GitHub</a>. The kit relies on undocumented ChatGPT interfaces that may change. Review <a href="https://openai.com/policies/row-terms-of-use/">OpenAI’s terms</a> before using it.</p>
   </div>
